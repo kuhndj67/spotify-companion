@@ -364,3 +364,21 @@ B) Keep the numbers: the new unit is **U12**, built before U10
 X) Other (please describe after [Answer]: tag below)
 
 [Answer]: **A** (owner, 2026-10-18, in this file). **U10 — Data Safety** is built after U9; Off-machine Deployment **U10 → U11**, Team Operations **U11 → U12**. Questions above keep the numbers they were asked with.
+
+---
+
+## Question 9 — Where the request-budget work goes (added 2026-10-29)
+
+Requirements Questions 37–39 (the app's Spotify request budget; issues #29, #30). It touches the poll
+(`src/nowPlayingService.ts`, `src/pollBackoff.ts`), every Spotify caller (for Question 38's *nothing until
+`Retry-After`*), the status bar and Diagnostics. U11 is open with one step left (Step 17); Team Operations is **U12**.
+Until it ships, Machine 2 polls at 3 s and can be locked out again.
+
+A) **New unit U12 — Spotify Request Budget**, built next, alongside U11's Step 17; Team Operations **U12 → U13**.
+Numbers follow build order (the Question 5a, 7 and 8 precedent). Mapping logged in `audit.md` ⭐ *recommended*
+
+B) **After U11 closes**, as U12 (same renumbering); Machine 2 stays at 3 s until then
+
+X) Other (please describe after [Answer]: tag below)
+
+[Answer]:

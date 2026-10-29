@@ -1102,3 +1102,20 @@ anonymous manifest HTTP 200).
 - **Owner**: *"go ahead with 1 and 2"*: the GitHub Release `v1.0.0-beta.10` published as a pre-release with the drafted
   notes (https://github.com/kuhndj67/spotify-companion/releases/tag/v1.0.0-beta.10). The owner has removed the
   removable drive holding the CA key (kept offline, IN-U11-5).
+
+## 2026-10-29T13:00:00Z — Spotify quota lockout again, Machine 2 alone; request-budget round opened
+
+- **Owner**: *"spotify is limiting the app again after it was running overnight (with no music playing)… now only one
+  version of the app appears to be running."* Checked here: this PC's old `spotify-now-playing` container exited 10 days
+  ago and no app process runs, so Machine 2 was the only caller.
+- **Counted from the code, not measured live**: one poll = one `GET /me/player` (pinned connector `6065ce5c`,
+  `getNowPlaying`); at 3 s that is ~1,200 requests an hour whether or not anything plays. Nothing slows it while idle.
+- **Owner** stopped Machine 2's container, then: *"measure and see if we can determine when it will unlock"*. One token
+  refresh (no new refresh token returned; nothing written) and one `GET /me/player/currently-playing` from this PC at
+  12:55:17Z: `429`, `QUOTA_EXCEEDED`, `Retry-After: 5923` → unlock ≈ **14:34:00Z**. The 10-23 lockout's also ended at
+  ≈ :34:03 (22:34Z): two points consistent with fixed reset times, not established.
+- **Corrected** CONTRIBUTING.md, which described the limit only as Spotify's rolling 30-second windows; both measured
+  lockouts were the hours-long `QUOTA_EXCEEDED` quota.
+- **Owner**: *"continue"* → the round opened: Requirements Questions 37–39 (idle polling; #29 reason and wait; #30
+  pause) and Units Question 9 (placement). Nothing built. Branch `spotify-request-budget`, stacked on PR #33 because both
+  append here.

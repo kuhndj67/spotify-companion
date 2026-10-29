@@ -936,3 +936,83 @@ B) **Only at startup** (every restart, including each release, checks once)
 X) Other (please describe after [Answer]: tag below)
 
 [Answer]: **A** (owner, 2026-10-21, question prompt). Ratified as **FR-81**.
+
+---
+
+# Round 2026-10-29: the app's Spotify request budget (issues #29 and #30)
+
+Raised by the owner: *"spotify is limiting the app again after it was running overnight (with no music playing). We
+appear to be generating enough activity to trigger their limit still (and now only one version of the app appears to
+be running.)"* Issues #29 (Spotify's own reason and wait) and #30 (pause) were already waiting for a requirements
+round; they are taken into this one.
+
+**Measured 2026-10-29 (not reasoned)**:
+- **The only caller was Machine 2.** This PC: its old `spotify-now-playing` container exited 10 days earlier; no app
+  process running.
+- **One poll is one Spotify request.** The pinned connector (`6065ce5c`, `src/read.ts`) answers `getNowPlaying` with a
+  single `GET /me/player`; it refreshes the token about once an hour. So the 3 s poll is **~1,200 requests an hour,
+  ~28,800 a day, whether or not anything is playing**. Nothing slows it while idle; only a refusal does
+  (`src/pollBackoff.ts`). The scheduled jobs are small beside it: liked set ~12 requests and the label sweep up to
+  ~50, each every 6 h.
+- **The refusal is a quota, not the 30-second limit.** One direct request at 12:55:17Z: `429`, reason
+  `QUOTA_EXCEEDED`, `Retry-After: 5923` (until ≈ 14:34:00Z). The token refresh before it returned no new refresh token.
+- ⚠️ **Observed twice, not established**: both measured lockouts end at ≈ **:34:03** (10-23 → 22:34Z; 10-29 →
+  14:34Z), consistent with a quota that resets at fixed times (perhaps every 8 h), not a fixed wait after the last
+  request. If so, retrying during a lockout does not extend it but wastes requests, and the size of the quota per
+  window is unknown. Two points; a third lockout would test it.
+- **The poll could run for months at 3 s without a refusal** (until 2026-10-22). Either Spotify lowered the quota or
+  extra traffic crossed it; which is **not known**.
+
+**What slower idle polling would cost** (from the code; to be measured in Functional Design): while a track is playing
+the 3 s cadence must stay, since skip confirmation reads the incoming track's first sample at 3 s
+(`src/playback/skipDrain.ts`) and the classifier records the gaps between samples. Slowing only while **nothing is
+playing or playback is paused** means the first track of a new session is first seen up to one idle interval late: a
+rule acting on that track acts that much later, and its play is observed from a later point.
+
+## Question 37 — Polling while nothing is playing
+
+A) **Slow down when idle**: after **2 minutes** of *nothing playing* or *paused*, poll every **30 s**; return to 3 s on
+the first sample that shows a track playing. Idle traffic falls ~10× (~1,200 → ~120 requests an hour). The 3 s
+cadence while playing is unchanged. The status bar's Spotify indicator says the app is polling slowly while idle, so
+a late start is explained ⭐ *recommended*
+
+B) The same, at **15 s** while idle (~240 an hour; a new session is seen within 15 s)
+
+C) **Slow down everywhere**: a 5 s poll at all times (~720 an hour); simpler, but changes the cadence the classifier
+and skip confirmation were measured at
+
+X) Other (please describe after [Answer]: tag below)
+
+[Answer]:
+
+## Question 38 — Spotify's reason and wait (issue #29)
+
+A) **Ask once, then wait exactly**: on a rate-limit refusal from the connector, the app makes **one** direct Web API
+request to read the status, `Retry-After` and `reason`, then sends **nothing** to Spotify (poll, enrichment, liked set,
+label sweep) until `Retry-After` has passed, and tries again once. At most one extra request per refusal. Without a
+`Retry-After`, the existing schedule (30 s … 10 min) applies. The Spotify indicator's detail and Diagnostics show the
+reason and the time: *"Spotify quota exceeded; Spotify asks us to wait until 10:34 (1 h 39 min)."* ⭐ *recommended*
+
+B) **Show only**: read and show the reason and wait, but keep the current backoff schedule
+
+C) **Neither**: keep today's behaviour
+
+X) Other (please describe after [Answer]: tag below)
+
+[Answer]:
+
+## Question 39 — A pause control (issue #30)
+
+With Question 38 = A, the app stops all Spotify requests during a lockout by itself, which was #30's main reason
+(today the only way is stopping the container, which also stops the page, Settings and backups).
+
+A) **Defer #30**: keep it open as an enhancement; Question 38 covers lockouts. Revisit if a pause is wanted for
+another reason ⭐ *recommended*
+
+B) **Build it too**: *Pause / Resume* on Diagnostics stops all Spotify requests while the container keeps running; the
+Status light says nothing is being recorded; it resumes only by hand and survives a restart (kept in `state/`, like
+the automation kill switch)
+
+X) Other (please describe after [Answer]: tag below)
+
+[Answer]:

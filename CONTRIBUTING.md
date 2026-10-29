@@ -218,7 +218,9 @@ Each of these is short. The full story is in `aidlc-docs/audit.md` under the dat
   everything to `spotify-companion`; upgrading from `1.0.0-beta.2` stops the old container first
   (`docs/INSTALL-DEV.md`, *Updating*), and `npm run release` refuses while it runs.
 - **Spotify's limit is per Spotify APP, not per install.** Every install, walk VM or test run using the same client ID
-  shares one budget (rolling 30-second windows, number unpublished). Since 2026-10-23 the poll backs off on a refusal
+  shares one budget. Two limits: Spotify's documented one (rolling 30-second windows, number unpublished) and a
+  **quota** (`429`, reason `QUOTA_EXCEEDED`, a `Retry-After` of hours; measured 2026-10-23 and 2026-10-29). The
+  connector hides the reason and the wait. Since 2026-10-23 the poll backs off on a refusal
   (NFR-17) instead of retrying every 3 s. **A host run uses only the credentials it is given**: `npm run mcp:setup`
   patches the host connector as the image's is and keeps no copy of the credentials; an unpatched one is refused.
 - **Check build exit codes directly.** `docker compose build | tail` reports the pipe's exit code.

@@ -1137,3 +1137,6 @@ anonymous manifest HTTP 200).
 - **Filed** issue #35 (owner direction), linked to W-7, #29 and #30, with the points for its requirements round: the
   no-client-while-playing case (data quality, rule latency, skip confirmation), what counts as connected, idle
   detection, and measuring it.
+- **Owner** on the skip-confirmation effect: *"A - accept for now"*: the 3 s grace stays; at 5 s some skips that
+  landed may record `unconfirmed` (~40% inferred, not measured). Revisit with #35, or if the unconfirmed rate is
+  measured and misleads.

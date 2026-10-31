@@ -43,7 +43,7 @@ services:
       # The app trusts the provider's certificate through your CA's certificate (public; config/ca/).
       NODE_EXTRA_CA_CERTS: /config/ca/ca-cert.pem
       # -- As compose.app.yaml from here.
-      POLL_INTERVAL_MS: 3000
+      POLL_INTERVAL_MS: 5000
       SPOTIFY_CONFIG_PATH: /app/secrets/spotify-config.json
       HISTORY_DB_PATH: /data/history.db
       COMPLETION_THRESHOLD: "0.90"

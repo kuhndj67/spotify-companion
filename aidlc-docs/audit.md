@@ -1119,3 +1119,21 @@ anonymous manifest HTTP 200).
 - **Owner**: *"continue"* → the round opened: Requirements Questions 37–39 (idle polling; #29 reason and wait; #30
   pause) and Units Question 9 (placement). Nothing built. Branch `spotify-request-budget`, stacked on PR #33 because both
   append here.
+
+## 2026-10-30 — The poll baseline moves to 5 s; state-sensitive polling filed as #35
+
+- **Owner** answered Requirements Question 37 with X: a **5 s** baseline now, and a work item for a state-sensitive
+  routine (30 s when idle or when no browser is connected; 5 s when a browser is connected and something plays).
+- **Done**: `POLL_INTERVAL_MS` 3000 → 5000 in `compose.yaml`, `compose.app.yaml`, `compose.server.yaml` and the
+  `src/config.ts` default. Recording at 5 s is inside what the classifier's property tests already generate (1, 3, 5 s).
+- ⚠️ **Found, not measured**: skip confirmation reads the latest poll snapshot 3 s after the skip
+  (`SKIP_CONFIRMATION_GRACE_MS`), so it relied on a 3 s poll always landing inside the grace. At 5 s the snapshot can
+  still predate the skip; inferred, if poll timing is uniform: ~40% of skips record `unconfirmed`. Safety unchanged
+  (unconfirmed counts as landed, P-30); the indicator and the attempt rows would be wrong. Not changed: the grace is a
+  safety-adjacent constant; surfaced to the owner.
+- **A positive control went inert**: `serverTemplate.test.ts` planted its difference by replacing the literal
+  `POLL_INTERVAL_MS: 3000`; after the change the replace matched nothing. Now it plants against any value and asserts
+  the plant changed the text. `npm run verify` green.
+- **Filed** issue #35 (owner direction), linked to W-7, #29 and #30, with the points for its requirements round: the
+  no-client-while-playing case (data quality, rule latency, skip confirmation), what counts as connected, idle
+  detection, and measuring it.

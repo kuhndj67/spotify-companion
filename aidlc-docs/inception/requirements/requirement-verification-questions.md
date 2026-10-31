@@ -983,7 +983,7 @@ and skip confirmation were measured at
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]:
+[Answer]: **X** (owner, 2026-10-30): *"Lets stretch the baseline poll period to 5 seconds for now and see how that does. create a work item to add a state sensitive polling routine (30s when idle or when the web app is not being served to a client machine, 5 seconds when the web app is connected to a client and not idle)."* The 5 s baseline is done now; the state-sensitive routine is issue **#35**, with its open points (the no-client-while-playing case, what counts as connected, idle detection, measurement) for its own requirements round.
 
 ## Question 38 — Spotify's reason and wait (issue #29)
 

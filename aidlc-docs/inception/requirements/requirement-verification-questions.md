@@ -1017,7 +1017,7 @@ X) Other (please describe after [Answer]: tag below)
 
 [Answer]: **X** (owner, 2026-12-16), building #30 after all. Its parts, in the owner's words from the question prompt:
 - **Build it**, with Question 38 (*"Pause + Q38 together"*).
-- **How it ends**: *"So if the connection gets shut down by spotify then we should use the timer (though the manual button should be able to override)."* Read as: a refusal with a `Retry-After` pauses the app **automatically until that time** (Question 38 A), and the **button overrides** it. A pause the owner starts by hand ends by hand. ⚠️ *Interpretation, to be confirmed:* "override" covers both directions (*Resume now* ends Spotify's wait early; *Pause* keeps the app paused after the wait ends). Whether a **manual** pause survives a restart is not answered: Question 40.
+- **How it ends**: *"So if the connection gets shut down by spotify then we should use the timer (though the manual button should be able to override)."* Read as: a refusal with a `Retry-After` pauses the app **automatically until that time** (Question 38 A), and the **button overrides** it. A pause the owner starts by hand ends by hand. ✅ *Confirmed 2026-12-16:* "override" covers both directions (*Resume now* ends Spotify's wait early; *Pause* keeps the app paused after the wait ends). Whether a **manual** pause survives a restart is not answered: Question 40.
 - **Where**: the **Spotify indicator's pop-up** in the status bar (keep the primary screen clean); Diagnostics shows the same state.
 
 ## Question 40 — Does a manual pause survive a restart? (added 2026-12-16)
@@ -1033,4 +1033,4 @@ B) **A restart resumes**: simpler, but a reboot or an update quietly undoes the 
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-16: *"yes, approve all three and start U12 design"*, approving Question 40 = A, the two-way reading of "override" in Question 39, and FR-83…85 including FR-85).

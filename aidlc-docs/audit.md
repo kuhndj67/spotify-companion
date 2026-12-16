@@ -1165,3 +1165,18 @@ anonymous manifest HTTP 200).
 - Checked in the code while drafting: catch-up plays already carry the `not-observed` outcome
   (`src/history/playStats.ts`), and the label sweep calls Spotify (`src/musicbrainz/LabelBackfillJob.ts`), so it is
   one of the callers the gate must cover. Nothing built.
+
+## 2026-12-16 — FR-83…85 ratified (Question 40 = A); U12 Functional Design plan written
+
+- **Owner**: *"yes, approve all three and start U12 design"*: Question 40 = **A** (a manual pause and Spotify's wait
+  survive a restart, in `state/`); the two-way reading of "override" confirmed; **FR-83…85 ratified**, FR-85 kept.
+- **U12 Functional Design started**: `construction/plans/u12-functional-design-plan.md`, Q1–Q12 open;
+  `construction/u12-spotify-request-budget/HANDOFF.md` created.
+- **Read from the code, not measured**: nine paths reach Spotify through three doors (the connector, which refreshes
+  its own token inside the poll; `SpotifyWebApiClient`; the skip's own `fetch`). The Diagnostics dialog makes about
+  four Spotify requests each time it runs.
+- ⚠️ **Defect found**: `toPlaybackSample` maps an error snapshot to `null`, which the observer reads as nothing
+  playing, so a lockout closed the play in progress as `playback-stopped`/`pause-idle` (`src/server.ts:584`,
+  `src/history/PlayObserver.ts:145–150`). Rows affected **not counted**; plan Q4.
+- The refusal body's JSON shape was never recorded (the probes printed status, `Retry-After` and the reason only):
+  FR-84's parser has no real fixture until the next lockout.

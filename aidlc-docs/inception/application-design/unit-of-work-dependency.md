@@ -9,8 +9,8 @@
 `→` hard dependency (cannot build without) · `↝` soft dependency (better with, works without) ·
 `E` extends existing U0 code
 
-| | U0 | U1 | U2 | U3 | U4 | U5 | U6 | U7 | U8 | U9 | U10 | U11 | U12 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| | U0 | U1 | U2 | U3 | U4 | U5 | U6 | U7 | U8 | U9 | U10 | U11 | U12 | U13 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | **U0** Existing | — | | | | | | | | | | | | |
 | **U1** History & Export | E | — | | | | | | | | | | | |
 | **U2** Label Enrichment | E | → | — | | | | | | | | | | |
@@ -23,9 +23,10 @@
 | **U9** Connector Upgrade & Image | E | | | | | | | | → | — | | | |
 | **U10** Data Safety | E | → | | | | | → | | → | → | — | | |
 | **U11** Off-machine Deployment | E | | | | | | → | → | → | → | → | — | |
-| **U12** Team Operations | | | | | | | | | → | | | | — |
+| **U12** Spotify Request Budget | E | → | | | | → | | | | | | | — | |
+| **U13** Team Operations | | | | | | | | | → | | | | | — |
 
-*Phase 5 rows added 2026-10-07 (Units Generation, Phase 5 round); U9 inserted and U10–U11 renumbered 2026-10-18 (Units Question 7 = A); U10 Data Safety inserted, NAS → U11, Team Operations → U12, the same day (Units Question 8 = A).*
+*Phase 5 rows added 2026-10-07 (Units Generation, Phase 5 round); U9 inserted and U10–U11 renumbered 2026-10-18 (Units Question 7 = A); U10 Data Safety inserted, NAS → U11, Team Operations → U12, the same day (Units Question 8 = A); U12 Spotify Request Budget inserted, Team Operations → U13, 2026-12-16 (Units Question 9 = A).*
 
 **No unit depends on a later unit.** The matrix is strictly lower-triangular, which is the
 property that makes the phase ordering safe.
@@ -106,9 +107,11 @@ example if MusicBrainz coverage turns out to be poor and the label work needs re
   script (U8), and the App-only image it updates (U9).
 - **U11 → U6, U7, U8, U9, U10 (hard)**: the deployment is performed by following U8's routine, with U9's published
   image, on U10's data safety.
-- **U12 → U8 (hard)**: CI gates, branch protection, CONTRIBUTING, versions. Built after U11.
+- **U12 → U1, U5 (hard)**: history records the pause as a gap (U1); a skip (U5) is a Spotify request the gate must
+  stop. It extends U0's poll, connector client and Web API client. Built alongside U11's Step 17.
+- **U13 → U8 (hard)**: CI gates, branch protection, CONTRIBUTING, versions. Built after U11 and U12.
 
-**Phase 5 build order: U6 → U7 → U8 → U9 → U10 → U11 → U12.**
+**Phase 5 build order: U6 → U7 → U8 → U9 → U10 → U11 → U12 → U13** (U12 alongside U11's last step).
 
 ---
 

@@ -1140,3 +1140,28 @@ anonymous manifest HTTP 200).
 - **Owner** on the skip-confirmation effect: *"A - accept for now"*: the 3 s grace stays; at 5 s some skips that
   landed may record `unconfirmed` (~40% inferred, not measured). Revisit with #35, or if the unconfirmed rate is
   measured and misleads.
+
+## 2026-12-16 — Lockouts continue at 5 s; the request-budget round answered: U12 Spotify Request Budget
+
+- **Owner**: *"The site has been running for a while, I've not noted any bugs but we do still have the issue of Spotify
+  locking us out if we let the site keep pinging their servers (even with the longer timeouts). I think the easiest way
+  to address this short term is to add the ability to stop/start the spotify connection (right now I have to stop the
+  whole container)"*. Not measured here: no lockout was probed this time; the report is the owner's.
+- Answers given in a question prompt (scope, how a pause ends, where the control goes, placement):
+  - **Requirements Question 38 = A**: *"Pause + Q38 together"*.
+  - **Requirements Question 39 = X**: build the pause (my recommendation was to defer it). How it ends: *"So if the
+    connection gets shut down by spotify then we should use the timer (though the manual button should be able to
+    override)."* The control goes in the **Spotify indicator's pop-up** (recommended option).
+  - **Units Question 9 = A**: **U12 Spotify Request Budget**, built next, alongside U11's Step 17; Team Operations
+    **U12 → U13** (`unit-of-work.md`, the dependency matrix, the execution plan, NFR-35…39 and the §5.1 pointer in
+    `requirements.md`). Earlier records keep "U12" for Team Operations.
+- **Drafted, not ratified**: `requirements.md` §3.11, **FR-83** (manual pause through one gate, with a structural test
+  that must catch a planted bypass), **FR-84** (a refusal reads the reason once, then waits until `Retry-After`; the
+  button overrides), **FR-85** (a pause recorded as a gap in observation; added by me as a consequence of FR-83, for
+  the owner to accept or strike).
+- ⚠️ **Interpretations to confirm**: "override" read as both *Resume now* during Spotify's wait and *Pause* staying on
+  after it. **Not answered**: whether a manual pause survives a restart, so **Question 40** was added (recommended A,
+  kept in `state/`).
+- Checked in the code while drafting: catch-up plays already carry the `not-observed` outcome
+  (`src/history/playStats.ts`), and the label sweep calls Spotify (`src/musicbrainz/LabelBackfillJob.ts`), so it is
+  one of the callers the gate must cover. Nothing built.

@@ -506,6 +506,27 @@ backup** by hand.
 
 ---
 
+### 3.11 Spotify request budget — *new 2026-12-16; U12 (Phase 5)*
+
+From Requirements Questions 37–40 and Units Question 9 = A. Takes in issues **#29** (Spotify's reason and wait) and
+**#30** (a pause). Question 37 (idle polling) was answered separately: the 5 s baseline (done 2026-10-30) and issue
+**#35**, which is **not** in this unit. Why: two hours-long `QUOTA_EXCEEDED` lockouts (2026-10-23, 2026-10-29) and the
+owner's report on 2026-12-16 that lockouts continue at 5 s. Today the only way to stop the requests is stopping the
+container, which also stops the page, Settings, Diagnostics and the scheduled backups.
+
+⏳ **Awaiting ratification** (Question 40 open). Nothing below is designed or built.
+
+| ID | Requirement | Priority | Status |
+|---|---|---|---|
+| FR-83 | **The owner can pause and resume the app's Spotify connection without stopping the container.** While paused the app sends **no request of any kind to Spotify**: the now-playing poll (connector), enrichment, the liked-set refresh, the recently-played catch-up, the label sweep's Spotify calls, a skip, and the token refresh. The page, Settings, Diagnostics, history and the scheduled backups keep working. The control is in the **status bar's Spotify indicator pop-up**; the indicator says *Paused* in text (never by colour alone) and Diagnostics shows the same state. The **Status** light says nothing is being recorded. A manual pause ends **only by hand** (*Resume*); whether it survives a restart is Question 40. On resume the existing recently-played catch-up recovers what it can (up to 50 tracks). Acceptance: **one gate** every Spotify request passes through, and a structural test that **fails** when a module reaches Spotify around it (positive control: a planted bypass is caught) | Must | ⬜ New (Q39 = X) |
+| FR-84 | **A refusal with a wait pauses the app until Spotify's time, then tries once.** On a rate-limit refusal from the connector, the app makes **one** direct Web API request to read the status, `Retry-After` and `reason`, then enters FR-83's paused state **automatically** until `Retry-After` has passed, and tries again **once**. At most one extra request per refusal. Without a `Retry-After`, the existing schedule applies (NFR-17: 30 s … 10 min). The indicator's pop-up and Diagnostics show the reason and the time (*"Spotify quota exceeded; Spotify asks us to wait until 10:34 (1 h 39 min)"*). **The button overrides it**: *Resume now* ends the wait early; *Pause* keeps the app paused by hand after the wait ends (⚠️ the second reading is an interpretation of the owner's answer, to be confirmed at ratification) | Must | ⬜ New (Q38 = A, Q39 = X) |
+| FR-85 | **A pause is recorded as a gap in observation, not as silence.** The history marks when the app was paused (by hand or by Spotify's wait), so neither the classifier, the hypothesis gate nor an export reads paused time as *nothing was played*. Plays recovered by the catch-up stay distinguishable from observed ones, as they are today | Must | ⬜ New (follows from FR-83; the project is a data-collection instrument first) |
+
+⚠️ **Not in U12**: idle and client-aware polling (issue #35), and moving off the MCP connector (W-17). NFR-17 stays
+binding; FR-84 replaces its backoff only where Spotify gives a `Retry-After`.
+
+---
+
 ## 4. Non-Functional Requirements
 
 ### 4.1 Security and access control
@@ -538,11 +559,11 @@ From the Phase 5 requirements round (`requirement-verification-questions.md`, Qu
 | NFR-32 | The project is licensed **GPL-3.0** (`LICENSE` at the root). ⚠️ **No built image is published** while the bundled `spotify-mcp-server` has no licence. *Status 2026-10-16: upstream added **MIT** at `6065ce5c` (issue #106), but `compose.yaml` pins `7b5fde63`, 17 commits earlier and unlicensed. The condition therefore still holds until the pin moves (**W-15**); publishing is then a separate decision. 2026-10-18: the pin move is **FR-73**, publishing is decided as **FR-74** (Q27 = A), both in **U9**; the condition is discharged when FR-73 ships* | ⬜ New (Q16 = C) |
 | NFR-33 | A short `README` (what it is, status, where to read more), `docs/INSTALL.md`, `CONTRIBUTING.md` and `SECURITY.md` exist and are **accurate** | ⬜ New (Q15 = A) |
 | NFR-34 | **Application versions follow Semantic Versioning, pre-1.0 = development.** `0.MINOR.PATCH` — MINOR per delivered unit, PATCH per fix release; `1.0.0-beta.N` once someone else installs it; **`1.0.0` when FR-65's install routine has been walked cold**. After 1.0, MAJOR means *an existing user must act by hand* (an existing `rules.json` no longer loads, an older backup cannot be restored, or credential setup changes); the UI's own HTTP API is not a public interface. **One source of truth, `package.json`**: the image tag, the backup manifest's `appVersion` and the MusicBrainz User-Agent derive from it (`appVersion` leaves `musicbrainz.json`); each release gets a git tag `vX.Y.Z`; rollback uses the previous version's image rather than hand-made `uN-rollback` tags; the version is shown in the UI and `/api/diagnostics`. The **schema version stays separate** | ⬜ New (Q18 = A, 2026-10-12) |
-| NFR-35 | **GitHub Issues is the backlog.** Each open W-item and open item migrates to one issue; `requirements.md` §5.1 keeps a **pointer table** (W-id → issue) so old references resolve; new ideas start as issues. A **feature** issue still re-enters AI-DLC before design, and AI-DLC records cite the issue number | ⬜ New (Q21 = A) — U12 |
-| NFR-36 | **The AI-DLC records merge cleanly with several writers.** `audit.md` stays append-only and is marked **`merge=union`** in `.gitattributes` (⚠️ **probed** before relied on); `aidlc-state.md` holds **one section per unit**, so concurrent work edits different lines; `CLAUDE.md` holds no current state. The standard AI-DLC file layout is kept | ⬜ New (Q22 = A) — U12 |
-| NFR-37 | **Reviews and gates.** The owner approves every AI-DLC gate. `CODEOWNERS` makes the owner a **required reviewer** on `aidlc-docs/` and the security-sensitive paths (local-access guard, upload admission, configuration and credential writers, playback control); any other path needs **one approving review**. The owner may push directly (NFR-30) | ⬜ New (Q23 = A) — U12 |
-| NFR-38 | **`CHANGELOG.md`** in Keep a Changelog form: each PR adds its line under *Unreleased*; the **owner cuts a release** — moves *Unreleased* under the version, bumps `package.json`, tags (NFR-34) | ⬜ New (Q24 = A) — U12 |
-| NFR-39 | **Contributor tooling**: PR and issue templates (the PR template asks which path — fix or feature — which requirement or BR, and the `npm run verify` result) · **Dependabot** for npm and GitHub Actions, weekly and grouped; ⚠️ the pinned MCP server ref is **never** updated automatically · **one agent-instruction source**: `CLAUDE.md`, with `.github/copilot-instructions.md` and `AGENTS.md` pointing to it · **GitHub Discussions** for questions that are not work items | ⬜ New (Q25 = A+B+C+D) — U12. ✅ **Issue forms** brought forward (owner, 2026-10-21): *Bug report* → `bug`, *Feature request* → `enhancement`, blank issues off. The rest stays in U12 |
+| NFR-35 | **GitHub Issues is the backlog.** Each open W-item and open item migrates to one issue; `requirements.md` §5.1 keeps a **pointer table** (W-id → issue) so old references resolve; new ideas start as issues. A **feature** issue still re-enters AI-DLC before design, and AI-DLC records cite the issue number | ⬜ New (Q21 = A) — U13 |
+| NFR-36 | **The AI-DLC records merge cleanly with several writers.** `audit.md` stays append-only and is marked **`merge=union`** in `.gitattributes` (⚠️ **probed** before relied on); `aidlc-state.md` holds **one section per unit**, so concurrent work edits different lines; `CLAUDE.md` holds no current state. The standard AI-DLC file layout is kept | ⬜ New (Q22 = A) — U13 |
+| NFR-37 | **Reviews and gates.** The owner approves every AI-DLC gate. `CODEOWNERS` makes the owner a **required reviewer** on `aidlc-docs/` and the security-sensitive paths (local-access guard, upload admission, configuration and credential writers, playback control); any other path needs **one approving review**. The owner may push directly (NFR-30) | ⬜ New (Q23 = A) — U13 |
+| NFR-38 | **`CHANGELOG.md`** in Keep a Changelog form: each PR adds its line under *Unreleased*; the **owner cuts a release** — moves *Unreleased* under the version, bumps `package.json`, tags (NFR-34) | ⬜ New (Q24 = A) — U13 |
+| NFR-39 | **Contributor tooling**: PR and issue templates (the PR template asks which path — fix or feature — which requirement or BR, and the `npm run verify` result) · **Dependabot** for npm and GitHub Actions, weekly and grouped; ⚠️ the pinned MCP server ref is **never** updated automatically · **one agent-instruction source**: `CLAUDE.md`, with `.github/copilot-instructions.md` and `AGENTS.md` pointing to it · **GitHub Discussions** for questions that are not work items | ⬜ New (Q25 = A+B+C+D) — U13. ✅ **Issue forms** brought forward (owner, 2026-10-21): *Bug report* → `bug`, *Feature request* → `enhancement`, blank issues off. The rest stays in U13 |
 | NFR-40 | **The connector stays pinned to one upstream commit** (R7). Moving the pin is **deliberate work** that repeats FR-73's acceptance probes; Dependabot never moves it (NFR-39), and CI's **PBT-66** scan is the early warning of an upstream output change. No fork | ⬜ New (Q28 = A, 2026-10-18) — U9 |
 
 ⚠️ **NFR-29 amends NFR-07, it does not repeal it.** In local-only mode, *no authentication* is still justified
@@ -1084,7 +1105,7 @@ exists to break.**
 #### W-20 — Frameless app window that scales to fit (enhancement)
 
 **Raised 2026-10-21** by the owner. ⚠️ **Logged, not built**; an **enhancement**, not a defect. It re-enters
-Inception when scheduled; there is no UI unit yet. Migrates to an `enhancement` issue with the rest of §5.1 at U12
+Inception when scheduled; there is no UI unit yet. Migrates to an `enhancement` issue with the rest of §5.1 at U13
 (NFR-35).
 
 **Owner's description**: *"a frameless mode where the browser features are hidden unless you hover over the top edge

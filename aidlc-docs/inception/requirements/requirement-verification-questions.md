@@ -999,7 +999,7 @@ C) **Neither**: keep today's behaviour
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-16, question prompt: *"Pause + Q38 together"*, after asking for a pause: *"we do still have the issue of Spotify locking us out if we let the site keep pinging their servers (even with the longer timeouts). I think the easiest way to address this short term is to add the ability to stop/start the spotify connection (right now I have to stop the whole container)"*). Built with Question 39 in one unit (Units Question 9 = A).
 
 ## Question 39 — A pause control (issue #30)
 
@@ -1012,6 +1012,24 @@ another reason ⭐ *recommended*
 B) **Build it too**: *Pause / Resume* on Diagnostics stops all Spotify requests while the container keeps running; the
 Status light says nothing is being recorded; it resumes only by hand and survives a restart (kept in `state/`, like
 the automation kill switch)
+
+X) Other (please describe after [Answer]: tag below)
+
+[Answer]: **X** (owner, 2026-12-16), building #30 after all. Its parts, in the owner's words from the question prompt:
+- **Build it**, with Question 38 (*"Pause + Q38 together"*).
+- **How it ends**: *"So if the connection gets shut down by spotify then we should use the timer (though the manual button should be able to override)."* Read as: a refusal with a `Retry-After` pauses the app **automatically until that time** (Question 38 A), and the **button overrides** it. A pause the owner starts by hand ends by hand. ⚠️ *Interpretation, to be confirmed:* "override" covers both directions (*Resume now* ends Spotify's wait early; *Pause* keeps the app paused after the wait ends). Whether a **manual** pause survives a restart is not answered: Question 40.
+- **Where**: the **Spotify indicator's pop-up** in the status bar (keep the primary screen clean); Diagnostics shows the same state.
+
+## Question 40 — Does a manual pause survive a restart? (added 2026-12-16)
+
+Question 39's answer says how a pause ends, but not what a container restart or an image update does to a pause
+started by hand.
+
+A) **It survives**: the pause is kept in `state/` (like the automation kill switch), so a restart or an update stays
+paused until *Resume*. Spotify's own wait (Question 38) is kept there too, so a restart during a lockout does not send
+a request that is bound to be refused ⭐ *recommended*
+
+B) **A restart resumes**: simpler, but a reboot or an update quietly undoes the pause
 
 X) Other (please describe after [Answer]: tag below)
 

@@ -251,13 +251,15 @@ and changing it is a **security-posture decision**, surfaced rather than decided
 | **U9** Connector Upgrade & Publishable Image | The connector on its MIT-licensed commit (FR-73), the image published on release tags (FR-74), README *App only* (FR-75) | U8 |
 | **U10** Data Safety | Automatic backups before migration and release, one writer per database, developer data apart, App-only `update`, truthful snapshots (FR-76…80) · in-app newer-version notice (FR-81) | U6, U8, U9 |
 | **U11** Off-machine Deployment | The NAS target, under the chosen security posture, deployed by following U8's routine | U6, U7, U8, U9, U10 |
-| **U12** Team Operations | Parallel work through reviewed PRs without conflicts in the AI-DLC records (NFR-35…39) | U8 |
+| **U12** Spotify Request Budget | Pause and resume the Spotify connection in-app; a refusal waits out Spotify's `Retry-After`; a pause recorded as a gap (FR-83…85) | U0, U1, U5 |
+| **U13** Team Operations | Parallel work through reviewed PRs without conflicts in the AI-DLC records (NFR-35…39) | U8 |
 
 **Build order: U6 → U7 → U8 → U9** (Units Questions 4 and 5a, 2026-10-07). ⚠️ **Renumbered that day to match
 build order** — old U8 → U7, old U9 → U8, old U7 → U9; earlier `audit.md` entries keep the old numbers.
 **Amended 2026-10-18** (Units Question 7 = A): **U6 → U7 → U8 → U9 → U10 → U11**, the new U9 inserted before the
 NAS; old U9 → **U10**, old U10 → **U11**. **Amended again the same day** (Units Question 8 = A): **U6 → … → U9 → U10
-Data Safety → U11 NAS → U12 Team Operations**.
+Data Safety → U11 NAS → U12 Team Operations**. **Amended 2026-12-16** (Units Question 9 = A): **… → U11 NAS → U12
+Spotify Request Budget → U13 Team Operations**, U12 built alongside U11's Step 17.
 
 ⚠️ **U6 is the gate.** ~~It is the first unit in the project with NO user story~~ — **amended 2026-10-07**: the
 FD made it first-class, with **US-28** and FR-57…FR-64. ~~What makes the migration unsafe is that the

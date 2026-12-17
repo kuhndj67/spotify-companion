@@ -1219,3 +1219,14 @@ anonymous manifest HTTP 200).
   the message a fixed sentence per mode (P-104, PBT-108). Checked in code: the backup verifier derives known tables
   from the migrations (`src/backup/verifier.ts`), so migration 9 needs no verifier change.
 - Awaiting approval.
+
+## 2026-12-17 — U12 NFR Design approved; Infrastructure Design plan written
+
+- **Owner**: *"approve the NFR design and continue to infrastructure design"*.
+- **Infrastructure Design plan**: `construction/plans/u12-infrastructure-design-plan.md`, Q1 open (rehearse the first
+  start on `:3011` with Machine 2's data, recommended). No compose change: `spotify-connection.json`'s path derives from
+  `AUTOMATION_STATE_PATH`'s folder (U10 precedent), so existing installs need no new variable.
+- **Measured** (a copy of the local fallback database in the scratchpad; `data/` only read): with migration 9's table
+  and `schema_version` row planted, today's schema-8 code ran `migrate()` → `{"from":9,"to":9,"applied":[]}` and read
+  all 1,639 plays. A rollback to `beta.10` therefore runs, but ignores a pause and records no gaps; the release notes
+  will say so.

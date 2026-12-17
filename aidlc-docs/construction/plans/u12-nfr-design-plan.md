@@ -1,7 +1,7 @@
 # NFR Design Plan — U12: Spotify Request Budget
 
 **Date**: 2026-12-17 · **Stage**: CONSTRUCTION — NFR Design, Unit U12
-**Status**: Q1–Q4 all **A** (owner, 2026-12-17). Deliverables written: `nfr-design/nfr-design-patterns.md` (**P-102…P-111**), `nfr-design/logical-components.md` (**LC-97…LC-109**, **PBT-101…PBT-110**); awaiting approval.
+**Status**: Q1–Q4 all **A** (owner, 2026-12-17). Deliverables written: `nfr-design/nfr-design-patterns.md` (**P-102…P-111**), `nfr-design/logical-components.md` (**LC-97…LC-109**, **PBT-101…PBT-110**); ✅ **NFR Design APPROVED** (owner, 2026-12-17).
 **Workspace root**: `D:/Software/Spotify` · **Project type**: Brownfield
 **Inputs**: U12 Functional Design (**approved 2026-12-17**, with the 15 s bound): `business-rules.md` **BR-100…BR-111**,
 `business-logic-model.md`, `domain-entities.md`, `frontend-components.md` · NFR-13 (degrade, never crash) · NFR-17

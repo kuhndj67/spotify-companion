@@ -112,7 +112,7 @@ Each tick becomes one of three **observer inputs** (⚙️ `observerInput(snapsh
 |---|---|---|
 | a track | `sample` | appended to the trail (as today) |
 | nothing playing (Spotify **answered** with nothing) | `nothing` | closed `playback-stopped` / `pause-idle` (as today) |
-| an **error** | `not-observed (errors)` | **kept open**; the trail simply has a gap. If no sample arrives for **15 s** ⚖️, closed `observation-lost` at its last sample |
+| an **error** | `not-observed (errors)` | **kept open**; the trail simply has a gap. If no sample arrives for **15 s** (approved 2026-12-17), closed `observation-lost` at its last sample |
 | **paused** (any closed mode) | `not-observed (paused)` | closed `observation-paused` at its last sample, on the first paused tick |
 
 This **fixes the defect** found for the plan (an error was read as *nothing playing*). Measured on the local

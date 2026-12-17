@@ -1196,3 +1196,14 @@ anonymous manifest HTTP 200).
   play `observation-lost`, and such runs are recorded as gaps (BR-108).
 - **Written**: `construction/u12-spotify-request-budget/functional-design/` (business-logic-model, business-rules
   BR-100…111, domain-entities, frontend-components); **US-35** in `stories.md` (FR-83…85). Awaiting approval.
+
+## 2026-12-17 — U12 Functional Design approved; NFR Design plan written
+
+- **Owner**: *"approve the design and the 15 s bound, continue to NFR"*. FD ✅ approved; BR-107.3's 15 s bound
+  confirmed (the ⚖️ marks replaced).
+- NFR Requirements **skipped**, as for U1–U11. NFR Design plan: `construction/plans/u12-nfr-design-plan.md`, Q1–Q4
+  open. Allocates P-102…, LC-97…, PBT-101… (checked unused).
+- Measured for the plan: the two Spotify API hosts appear in code only in the two door files
+  (`open.spotify.com` in the MusicBrainz client is a parameter sent to MusicBrainz). Known Node behaviour, not
+  probed here: `setTimeout` caps at 2^31-1 ms and fires at once beyond it, so the wait is computed from the clock on
+  each tick rather than held in a timer.

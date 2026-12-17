@@ -1,7 +1,7 @@
 # U12 Functional Design Plan — Spotify Request Budget
 
 **Date**: 2026-12-16 · **Stage**: CONSTRUCTION — Functional Design, Unit **U12** (Phase 5)
-**Status**: **Q1–Q12 answered: all A** (owner, 2026-12-17). **FD documents written**, awaiting the owner's approval.
+**Status**: **Q1–Q12 answered: all A** (owner, 2026-12-17). **FD documents written** and ✅ **APPROVED** (owner, 2026-12-17), with the 15 s bound (BR-107.3).
 **Workspace root**: `D:/Software/Spotify` · **Project type**: Brownfield
 **Inputs**: `unit-of-work.md` §U12 · **FR-83…85** (`requirements.md` §3.11, ratified 2026-12-16) · Requirements
 Questions 37–40 · issues #29, #30 · NFR-17 (`src/pollBackoff.ts`) · U5 (the skip, P-30) · U7 (`pause()`/`resume()`

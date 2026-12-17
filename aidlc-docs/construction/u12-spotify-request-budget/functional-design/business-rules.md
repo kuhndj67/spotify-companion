@@ -99,7 +99,7 @@ the **owner to confirm at review**.
   (exhaustive at compile time).
 - **107.2** An **error** snapshot is `not-observed(errors)`, never `nothing`. 🔴 an error tick mid-track does **not**
   close the play (this test **fails on today's code**: the positive control for the fix).
-- **107.3** A run of non-samples longer than **15 s** ⚖️ (three missed polls at 5 s) closes the play
+- **107.3** A run of non-samples longer than **15 s** (approved 2026-12-17) (three missed polls at 5 s) closes the play
   `observation-lost`, ended at its last sample. Why a bound: if a track change happens during a long unobserved run,
   closing on `track-change` would let the classifier call it a skip the listener never made. Below the bound the
   classifier's existing accounting already handles the gap (listened time is credited up to the wall time between

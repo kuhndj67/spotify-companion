@@ -1180,3 +1180,19 @@ anonymous manifest HTTP 200).
   `src/history/PlayObserver.ts:145–150`). Rows affected **not counted**; plan Q4.
 - The refusal body's JSON shape was never recorded (the probes printed status, `Retry-After` and the reason only):
   FR-84's parser has no real fixture until the next lockout.
+
+## 2026-12-17 — U12 FD plan answered (Q1–Q12 all A); Functional Design written; Q4 measured
+
+- **Owner**: *"accept all twelve recommendations and write the design"*.
+- **Measured (Q4)**, read-only on a copy of `data/history.db` in the session scratchpad (`data/` only read): 1,495
+  live plays 2026-08-26 … 2026-10-24, 99 closed `playback-stopped`/`pause-idle`. **No play ended inside the known
+  lockout windows** on this machine (2026-10-22 ~22:00Z; 2026-10-23 13:40Z onwards; 20:50–21:10Z). **3 rows** (ids 663,
+  1102, 1317) match one missed poll: closed `playback-stopped` with the last sample playing, the same track continuing
+  6 s later with progress 6 s on; all `unknown`. Whether those were error ticks or a transient empty answer cannot be
+  told from the database. Machine 2's history since 2026-10-28 is **not measured**. No row changed.
+- **Found while designing**: skipping error ticks alone is not enough. The classifier credits listened time across a
+  gap (bounded by wall time), but a track change after a long unobserved run would close on `track-change` and could
+  be classified `skipped`. Hence BR-107.3: a run of non-samples over **15 s** (proposed, for the owner) closes the
+  play `observation-lost`, and such runs are recorded as gaps (BR-108).
+- **Written**: `construction/u12-spotify-request-budget/functional-design/` (business-logic-model, business-rules
+  BR-100…111, domain-entities, frontend-components); **US-35** in `stories.md` (FR-83…85). Awaiting approval.

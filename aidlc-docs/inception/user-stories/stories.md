@@ -727,6 +727,23 @@ it can run on a machine that is always on, while nobody who has not signed in as
 
 *Covers NFR-29 (as amended 2026-10-24) · Persona P1 · Source: U11 FD plan Q11 = A (2026-10-24)*
 
+### US-35 — I can stop the app talking to Spotify without stopping the app ⬜
+**As** the Listener, **I want** to pause and resume the app's Spotify connection from the page, and to have the app
+wait out Spotify's own lockout by itself, **so that** I never have to stop the container to protect my Spotify app,
+and the history knows when it was not watching.
+
+**Acceptance criteria**
+- [ ] From the Spotify indicator I pause the connection; the app then sends Spotify nothing, while the page,
+      Settings, Diagnostics, history and backups keep working, and a restart stays paused until I resume
+- [ ] When Spotify refuses with a wait, the indicator shows Spotify's reason and the time it ends, the app sends
+      nothing until then, and tries once at that time; I can resume early or stay paused past it
+- [ ] While paused or waiting, the indicator and the Status light say nothing is being recorded, in words
+- [ ] A pause never records the track that was playing as stopped or skipped, and the history and the export show
+      the interval as not observed
+- [ ] After a pause, plays Spotify still lists are recovered as not observed
+
+*Covers FR-83, FR-84, FR-85 · Persona P1 · Source: U12 FD plan Q12 = A (2026-12-17)*
+
 ---
 
 ## INVEST Validation
@@ -769,6 +786,7 @@ it can run on a machine that is always on, while nobody who has not signed in as
 | | | FR-74, 75 | US-32 |
 | | | FR-76, 79, 80, 81, 82 | US-33 |
 | | | NFR-29 | US-34 |
+| | | FR-83, 84, 85 | US-35 |
 
 **All in-scope functional requirements are covered.** FR-55 was withdrawn on 2026-08-25 and moved
 to the wishlist (§5.1, W-1); US-27 is retained as a **deferred** story documenting why, and is

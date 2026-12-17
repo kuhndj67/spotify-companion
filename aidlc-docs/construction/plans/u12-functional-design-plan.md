@@ -1,7 +1,7 @@
 # U12 Functional Design Plan — Spotify Request Budget
 
 **Date**: 2026-12-16 · **Stage**: CONSTRUCTION — Functional Design, Unit **U12** (Phase 5)
-**Status**: plan OPEN. Q1–Q12 for the owner.
+**Status**: **Q1–Q12 answered: all A** (owner, 2026-12-17). **FD documents written**, awaiting the owner's approval.
 **Workspace root**: `D:/Software/Spotify` · **Project type**: Brownfield
 **Inputs**: `unit-of-work.md` §U12 · **FR-83…85** (`requirements.md` §3.11, ratified 2026-12-16) · Requirements
 Questions 37–40 · issues #29, #30 · NFR-17 (`src/pollBackoff.ts`) · U5 (the skip, P-30) · U7 (`pause()`/`resume()`
@@ -90,7 +90,7 @@ check to GitHub included)
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-17: *"accept all twelve recommendations and write the design"*)
 
 ### Q2 — Diagnostics while paused
 
@@ -103,7 +103,7 @@ B) The same, plus a **Check once** button that runs those steps through the gate
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-17: *"accept all twelve recommendations and write the design"*)
 
 ### Q3 — The play in progress when a pause starts
 
@@ -116,7 +116,7 @@ contain a gap of unknown length, which the classifier was not built or tested fo
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-17: *"accept all twelve recommendations and write the design"*)
 
 ### Q4 — The existing defect: an error tick is read as "nothing playing"
 
@@ -133,7 +133,7 @@ C) Leave it: a separate issue
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-17: *"accept all twelve recommendations and write the design"*)
 
 ### Q5 — How the gap is recorded (FR-85)
 
@@ -148,7 +148,7 @@ for the first time
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-17: *"accept all twelve recommendations and write the design"*)
 
 ### Q6 — Catching up after a pause
 
@@ -161,7 +161,7 @@ B) Leave it at startup only
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-17: *"accept all twelve recommendations and write the design"*)
 
 ### Q7 — Which refusals start Spotify's wait (FR-84)
 
@@ -177,7 +177,7 @@ B) Only the poll's refusal starts the wait (as FR-84 is worded); the other doors
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-17: *"accept all twelve recommendations and write the design"*)
 
 ### Q8 — The direct request that reads Spotify's reason
 
@@ -188,7 +188,7 @@ B) `GET /me` (cheaper response, but never measured during a lockout)
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-17: *"accept all twelve recommendations and write the design"*)
 
 ### Q9 — If the pause state file cannot be read
 
@@ -202,7 +202,7 @@ B) Start running, and warn on the indicator (recording is not interrupted by a d
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-17: *"accept all twelve recommendations and write the design"*)
 
 ### Q10 — What the Status light and the Spotify indicator show
 
@@ -214,7 +214,7 @@ B) Manual pause `warn`, Spotify's wait `fail` (it is not your choice, and data i
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-17: *"accept all twelve recommendations and write the design"*)
 
 ### Q11 — The control itself
 
@@ -227,7 +227,7 @@ B) The same, with a confirmation before *Pause* (it stops recording)
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-17: *"accept all twelve recommendations and write the design"*)
 
 ### Q12 — Does U12 add a user story?
 
@@ -238,18 +238,18 @@ B) No story: FR-83…85 are enough for an operational unit
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-17: *"accept all twelve recommendations and write the design"*)
 
 ---
 
 ## 4. Plan: after the answers
 
-- [ ] Collect Q1–Q12; ask follow-ups for anything ambiguous (rule Step 5)
-- [ ] If Q4 = A or B: measure the rows closed by error ticks, read-only, on a backup of Machine 2's data (a copy, never the live file); record the count in `audit.md`
-- [ ] `construction/u12-spotify-request-budget/functional-design/business-logic-model.md`: the gate and its three doors; the connection states (running, paused by hand, Spotify's wait, both) and every transition (pause, resume, refusal, wait expired, *Resume now*, *Stay paused*, restart); FR-84's one read and one try; how the poll, the observer and the catch-up move through them
-- [ ] `…/functional-design/business-rules.md`: BR-… nothing reaches Spotify while not running (with the structural test and its planted bypass); the wait is never shorter than `Retry-After`; at most one extra request per refusal; the state persisted before it takes effect; the unreadable file (Q9); the play closed with `observation-paused` (Q3); an error tick is not a sample (Q4); the gap interval opened and closed (Q5). Each rule with a test that must be **seen to fail**
-- [ ] `…/functional-design/domain-entities.md`: the connection state, the pause interval (Q5), Spotify's refusal (status, reason, `Retry-After`, read at)
-- [ ] `…/functional-design/frontend-components.md`: the Spotify indicator's detail with its buttons (Q11), the Status light (Q10), Diagnostics (Q2). Both colour schemes
+- [x] Collect Q1–Q12; ask follow-ups for anything ambiguous (rule Step 5): all A, no follow-up needed
+- [x] If Q4 = A or B: measure the rows closed by error ticks, read-only, on a backup of Machine 2's data (a copy, never the live file); record the count in `audit.md`. **Done on the local fallback copy** (2026-08-26 … 2026-10-24): no play ended in the known lockout windows; 3 rows (ids 663, 1102, 1317) match one missed poll, cause not distinguishable. Machine 2's history since 2026-10-28 **not measured** (needs a backup from the owner)
+- [x] `construction/u12-spotify-request-budget/functional-design/business-logic-model.md`: the gate and its three doors; the connection states (running, paused by hand, Spotify's wait, both) and every transition (pause, resume, refusal, wait expired, *Resume now*, *Stay paused*, restart); FR-84's one read and one try; how the poll, the observer and the catch-up move through them
+- [x] `…/functional-design/business-rules.md`: BR-… nothing reaches Spotify while not running (with the structural test and its planted bypass); the wait is never shorter than `Retry-After`; at most one extra request per refusal; the state persisted before it takes effect; the unreadable file (Q9); the play closed with `observation-paused` (Q3); an error tick is not a sample (Q4); the gap interval opened and closed (Q5). Each rule with a test that must be **seen to fail**
+- [x] `…/functional-design/domain-entities.md`: the connection state, the pause interval (Q5), Spotify's refusal (status, reason, `Retry-After`, read at)
+- [x] `…/functional-design/frontend-components.md`: the Spotify indicator's detail with its buttons (Q11), the Status light (Q10), Diagnostics (Q2). Both colour schemes
 - [ ] `HANDOFF.md`, `aidlc-state.md`, `audit.md` updated; completion message; owner approval
 
 ## 5. Acceptance that only a live lockout can give (recorded now, run later)

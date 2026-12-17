@@ -1,7 +1,7 @@
 # NFR Design Plan — U12: Spotify Request Budget
 
 **Date**: 2026-12-17 · **Stage**: CONSTRUCTION — NFR Design, Unit U12
-**Status**: plan OPEN. Q1–Q4 for the owner.
+**Status**: Q1–Q4 all **A** (owner, 2026-12-17). Deliverables written: `nfr-design/nfr-design-patterns.md` (**P-102…P-111**), `nfr-design/logical-components.md` (**LC-97…LC-109**, **PBT-101…PBT-110**); awaiting approval.
 **Workspace root**: `D:/Software/Spotify` · **Project type**: Brownfield
 **Inputs**: U12 Functional Design (**approved 2026-12-17**, with the 15 s bound): `business-rules.md` **BR-100…BR-111**,
 `business-logic-model.md`, `domain-entities.md`, `frontend-components.md` · NFR-13 (degrade, never crash) · NFR-17
@@ -64,7 +64,7 @@ temp-then-rename)
 | **A** | ⭐ **A source scan plus a test per door.** The scan (in `accessStructure.test.ts`'s idiom) fails if `api.spotify.com` or `accounts.spotify.com` appears in code outside the two door files; each door has a test with a **denying** gate and a recording fake transport (`fetch`, the MCP client) that fails if anything is sent. Every one is seen to fail on a planted bypass |
 | **B** | **A, plus a suite-wide trap**: every test runs with `fetch` replaced by one that fails on a Spotify host unless the test opted in. Catches a test that reaches Spotify by accident, at the cost of touching the whole suite's setup; it still cannot see the connector's child process |
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-17: *"accept all four recommendations and write the NFR design"*)
 
 ### Q2 — Where the gap record lives
 
@@ -73,7 +73,7 @@ temp-then-rename)
 | **A** | ⭐ **In the history database**, migration 9 (additive). FR-76 already takes a backup before any migration, and restore, export and the backup verifier see the gaps with the plays they explain |
 | **B** | **In `state/`** as a JSON file: no migration, but a backup and an export would leave out the gaps, and a restore would separate plays from their explanation |
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-17: *"accept all four recommendations and write the NFR design"*)
 
 ### Q3 — How it is verified before release
 
@@ -84,7 +84,7 @@ A refusal cannot be made to order: Spotify chooses when.
 | **A** | ⭐ **In the suite, and by hand on `:3011`**: the suite drives every mode and transition with fakes (a connector that refuses, a `429` with `Retry-After` and a body built from the recorded facts). On the verification install: pause, see **zero** Spotify requests in the log for several minutes (BR-111), restart and see it still paused, resume and see the catch-up run once. FR-84 against a real refusal is the **live acceptance at the next lockout** (FD plan §5) |
 | **B** | **A, plus a fault-injection setting** (e.g. an environment variable that makes the app treat the next poll as refused) so `:3011` can exercise the wait end to end. Closer to real, but a code path in the shipped image that exists only to pretend Spotify refused |
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-17: *"accept all four recommendations and write the NFR design"*)
 
 ### Q4 — The 15 s bound and the new constants
 
@@ -95,13 +95,13 @@ The bound decides how a play is closed, so it changes recorded data.
 | **A** | ⭐ **Constants in code**, named and documented with their reason (`OBSERVATION_LOST_AFTER_MS = 15_000`); changing one is a design change through review, and two deployments never record differently by configuration |
 | **B** | **Environment settings with defaults**, like the classifier's tolerances (`JITTER_TOLERANCE_MS`, …) |
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-17: *"accept all four recommendations and write the NFR design"*)
 
 ---
 
 ## 5. Plan: after the answers
 
-- [ ] Collect Q1–Q4; follow-ups for anything ambiguous
-- [ ] `construction/u12-spotify-request-budget/nfr-design/nfr-design-patterns.md`: **P-102 …**, each pattern tied to its BR and its failing test
-- [ ] `…/nfr-design/logical-components.md`: **LC-97 …** (the gate, the connection state store, the refusal reader, the three door changes, the poll loop's paused tick, the observer input and the gap recorder, migration 9, the routes, the indicator and Diagnostics, the structural guard) and **PBT-101 …**
+- [x] Collect Q1–Q4; follow-ups for anything ambiguous
+- [x] `construction/u12-spotify-request-budget/nfr-design/nfr-design-patterns.md`: **P-102 …**, each pattern tied to its BR and its failing test
+- [x] `…/nfr-design/logical-components.md`: **LC-97 …** (the gate, the connection state store, the refusal reader, the three door changes, the poll loop's paused tick, the observer input and the gap recorder, migration 9, the routes, the indicator and Diagnostics, the structural guard) and **PBT-101 …**
 - [ ] `HANDOFF.md`, `aidlc-state.md`, `audit.md` updated; completion message; owner approval

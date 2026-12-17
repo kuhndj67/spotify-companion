@@ -1206,3 +1206,16 @@ anonymous manifest HTTP 200).
 - Measured for the plan: the two Spotify API hosts appear in code only in the two door files
   (`open.spotify.com` in the MusicBrainz client is a parameter sent to MusicBrainz). **Measured** (Node 22.17, this machine): `setTimeout(fn, 2**31)` printed `TimeoutOverflowWarning` and fired after 2 ms, so the wait is computed from the clock on
   each tick rather than held in a timer.
+
+## 2026-12-17 — U12 NFR Design written (Q1–Q4 all A)
+
+- **Owner**: *"accept all four recommendations and write the NFR design"*: Q1 = A (source scan plus a test per door),
+  Q2 = A (gaps in the history database, migration 9), Q3 = A (suite, then `:3011` by hand, then the live lockout),
+  Q4 = A (the 15 s bound and the other values as constants).
+- **Written**: `nfr-design/nfr-design-patterns.md` (P-102…P-111), `nfr-design/logical-components.md` (LC-97…LC-109,
+  PBT-101…PBT-110). No new dependency.
+- **Found while writing**: `isRateLimited` matches *rate limit* or *429* anywhere in a text, so a denial whose
+  message carried Spotify's free-text reason could be read as a refusal. The design keeps the reason in a field and
+  the message a fixed sentence per mode (P-104, PBT-108). Checked in code: the backup verifier derives known tables
+  from the migrations (`src/backup/verifier.ts`), so migration 9 needs no verifier change.
+- Awaiting approval.

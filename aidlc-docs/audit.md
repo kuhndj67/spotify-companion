@@ -1204,6 +1204,5 @@ anonymous manifest HTTP 200).
 - NFR Requirements **skipped**, as for U1–U11. NFR Design plan: `construction/plans/u12-nfr-design-plan.md`, Q1–Q4
   open. Allocates P-102…, LC-97…, PBT-101… (checked unused).
 - Measured for the plan: the two Spotify API hosts appear in code only in the two door files
-  (`open.spotify.com` in the MusicBrainz client is a parameter sent to MusicBrainz). Known Node behaviour, not
-  probed here: `setTimeout` caps at 2^31-1 ms and fires at once beyond it, so the wait is computed from the clock on
+  (`open.spotify.com` in the MusicBrainz client is a parameter sent to MusicBrainz). **Measured** (Node 22.17, this machine): `setTimeout(fn, 2**31)` printed `TimeoutOverflowWarning` and fired after 2 ms, so the wait is computed from the clock on
   each tick rather than held in a timer.

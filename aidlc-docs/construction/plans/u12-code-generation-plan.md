@@ -130,12 +130,20 @@ Each step lists what it builds, its tests, and the design it implements. Paths a
 
 ### Part C — What the history sees
 
-- [ ] **Step 8 — Observer input and close reasons** (LC-104): **first**, the BR-107.2 test (an error tick mid-track
+- [x] **Step 8 — Observer input and close reasons** (LC-104): **first**, the BR-107.2 test (an error tick mid-track
   does not close the play), committed **failing**-then-fixed in one step with the failure output in the commit
   message. Then `src/history/observerInput.ts`, `PlayObserver.notObserved(cause, atMs)`, the 15 s bound, the two close
   reasons in `types.ts`, the tick handler in `server.ts`, every `CloseReason` consumer checked (classifier, export,
   reporting build, `reclassify`). Tests: **PBT-107, PBT-109**; examples for the bound (14 s open, 16 s closed).
   *BR-107, P-109.*
+  ✅ 2026-12-18: the BR-107.2 test was written against today's path (moved unchanged from `server.ts` into
+  `observerInput.ts`) and **seen failing** (`expected: 0, actual: 1`: one play written on an error tick), then fixed.
+  `test/observerInput.test.ts`, 10 tests; 5 mutations each caught. **No existing test encoded the defect**, so none
+  was changed. The `{ paused: PauseView }` variant joined `Snapshot` here, so `observerInput` is exhaustive at compile
+  time; the compiler then flagged the three `server.ts` branches that read every non-error snapshot as a track (now
+  `'playing' in snapshot`). Left for later steps (no effect yet: nothing publishes a paused snapshot before Step 11):
+  `pollOutcomeOf` would count a paused tick as an `idle` poll (Step 11); the Spotify indicator (Step 14). Kept as
+  before: a track snapshot without an id (an ad) ends the play, as Spotify answered.
 - [ ] **Step 9 — Migration 9 and the gap recorder** (LC-105, LC-106): `observation_gap`; repository methods;
   `ObservationGapRecorder` (open, extend causes, close; close-at-start with `end_inferred`; a failed write counted in
   `recording_gap`). Tests: **PBT-110**; migration test (8 → 9 on a fixture; an 8-only reader still opens it, as

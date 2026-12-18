@@ -43,7 +43,18 @@ export type CloseReason =
   | 'track-change'
   | 'pause-idle'
   | 'playback-stopped'
-  | 'app-shutdown';
+  | 'app-shutdown'
+  /**
+   * U12 (BR-107.4): the Spotify connection was paused (by the owner, or waiting out Spotify's own wait), so the app
+   * stopped looking. Ended at the last sample. Classifies like `app-shutdown`: `completed` at or above the threshold,
+   * else `unknown`, never `skipped` (BR-107.5).
+   */
+  | 'observation-paused'
+  /**
+   * U12 (BR-107.3): no sample for longer than `OBSERVATION_LOST_AFTER_MS` (Spotify errors, a long backoff). Ended at
+   * the last sample. A track change across such a gap could otherwise be read as a skip the listener never made.
+   */
+  | 'observation-lost';
 
 /** One poll sample. Immutable: observations are facts, and nothing may rewrite them. */
 export interface Observation {

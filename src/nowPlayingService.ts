@@ -10,6 +10,7 @@
  * cached per track, so a 3-second poll of an unchanged track costs no Web API calls at all.
  */
 
+import type { ClosedMode, ConnectionView } from './spotify/connection.js';
 import { EventEmitter } from 'node:events';
 import { config } from './config.js';
 import { CredentialsDirectoryError, McpToolError, SpotifyMcpClient } from './mcp/spotifyMcpClient.js';
@@ -17,10 +18,19 @@ import type { NowPlaying } from './mcp/parseNowPlaying.js';
 import type { EnrichmentService, Enrichment } from './spotify/enrichment.js';
 import { nextPoll, RATE_LIMIT_STEPS_MS, type BackoffState, type PollResult } from './pollBackoff.js';
 
+/**
+ * U12 (domain-entities.md *PauseView*): the gate is closed, so this tick asked Spotify nothing. Published instead of
+ * a poll's answer (BR-106.1). Not an error, and not "nothing playing": the app was not looking.
+ */
+export interface PauseView extends ConnectionView {
+  readonly mode: ClosedMode;
+}
+
 export type Snapshot =
   | { playing: false }
   | ({ playing: true; enrichment: Enrichment | null } & NowPlaying)
-  | { error: string; detail: string };
+  | { error: string; detail: string }
+  | { paused: PauseView };
 
 /** BR-58.2: the reason shown on the Spotify indicator is bounded; the full text stays in `detail` and the log. */
 const MAX_REASON_CHARS = 200;
@@ -32,6 +42,8 @@ function clip(text: string): string {
 /** Fields that mean "something actually changed", ignoring progress ticks. */
 function signature(snapshot: Snapshot): string {
   if ('error' in snapshot) return `error:${snapshot.detail}`;
+  // U12: a change of mode, wait or saved-ness is a change the screen must repaint for.
+  if ('paused' in snapshot) return `paused:${snapshot.paused.mode}|${snapshot.paused.until}|${snapshot.paused.saved}|${snapshot.paused.stayPausedAfterWait}`;
   if (!snapshot.playing) return 'idle';
   return [snapshot.trackId, snapshot.isPlaying, snapshot.device, snapshot.volume,
     snapshot.shuffle, snapshot.repeat, snapshot.enrichment ? 'enriched' : 'bare'].join('|');

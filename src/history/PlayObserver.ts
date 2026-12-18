@@ -34,6 +34,13 @@ import type {
   Observation,
 } from './types.js';
 
+/**
+ * U12 (BR-107.3, P-111; approved by the owner 2026-12-17): a run of unobserved ticks longer than this closes the play
+ * in progress `observation-lost`. Three missed polls at 5 s. A fixed value, not configuration: two deployments must
+ * never record differently by setting.
+ */
+export const OBSERVATION_LOST_AFTER_MS = 15_000;
+
 /** The subset of a snapshot this module needs. Keeps it independent of the UI payload shape. */
 export interface PlaybackSample {
   trackId: string;
@@ -99,6 +106,8 @@ export class PlayObserver {
   #recorded = 0;
   #gaps = 0;
   #lastRecordedAt: string | null = null;
+  /** U12: a `notObserved` tick has arrived since the play's last sample (the bound applies only across such a run). */
+  #unobservedSinceSample = false;
 
   constructor(
     repo: HistoryRepository,
@@ -140,8 +149,18 @@ export class PlayObserver {
     };
   }
 
-  /** Call on every poll, including unchanged ones. `null` means nothing is playing. */
+  /**
+   * Call on every poll, including unchanged ones. `null` means Spotify **answered** that nothing is playing; a tick on
+   * which the app did not learn anything is `notObserved`, never `null` (BR-107.2).
+   */
   observe(sample: PlaybackSample | null, atMs: number): void {
+    // U12 (BR-107.3): a play whose last sample is older than the bound, across a run of unobserved ticks, ended at
+    // that sample: what happened in between is unknown, so it is not a track change and not a stop.
+    if (this.#unobservedSinceSample && this.#current) {
+      const last = this.#current.trail.at(-1);
+      if (last && atMs - last.atMs > OBSERVATION_LOST_AFTER_MS) this.#close('observation-lost');
+    }
+    this.#unobservedSinceSample = false;
     if (sample === null) {
       // Nothing playing. Whether the last sample was paused distinguishes "walked away
       // mid-track" from "playback stopped" — both classify as unknown, but the distinction is
@@ -175,6 +194,29 @@ export class PlayObserver {
     });
 
     if (this.#current.trail.length > MAX_TRAIL) this.#thin();
+  }
+
+  /**
+   * U12 (BR-107.3, 107.4): a tick on which the app learned nothing about playback.
+   *
+   * - `paused`: the connection is closed, so nothing more will be seen: the play closes `observation-paused` at once,
+   *   ended at its last sample. On resume a track still playing opens a NEW play from its current position.
+   * - `errors`: the play is KEPT OPEN (the trail simply has a gap) until the run passes `OBSERVATION_LOST_AFTER_MS`
+   *   since its last sample; then it closes `observation-lost`. Below the bound the classifier's existing accounting
+   *   handles the gap.
+   */
+  notObserved(cause: 'errors' | 'paused', atMs: number): void {
+    if (cause === 'paused') {
+      this.#close('observation-paused');
+      this.#unobservedSinceSample = false;
+      return;
+    }
+    this.#unobservedSinceSample = true;
+    const last = this.#current?.trail.at(-1);
+    if (last && atMs - last.atMs > OBSERVATION_LOST_AFTER_MS) {
+      this.#close('observation-lost');
+      this.#unobservedSinceSample = false;
+    }
   }
 
   /** Flush the in-progress play on shutdown. Recorded as `unknown` — never discarded (BR-2.6). */

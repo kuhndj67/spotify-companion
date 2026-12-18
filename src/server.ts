@@ -52,7 +52,8 @@ import {
 } from './ui/statusBar.js';
 import type { AutomationIndicatorState } from './ui/statusBar.js';
 import { SqliteHistoryRepository } from './history/SqliteHistoryRepository.js';
-import { PlayObserver, type PlaybackSample } from './history/PlayObserver.js';
+import { PlayObserver } from './history/PlayObserver.js';
+import { feedObserver } from './history/observerInput.js';
 import { RecentlyPlayedBackfill } from './history/RecentlyPlayedBackfill.js';
 import { ExportService } from './export/ExportService.js';
 import { BackupScheduler } from './backup/BackupScheduler.js';
@@ -427,7 +428,7 @@ interface DisplayLabel {
  */
 function maybeResolveLabelForDisplay(snapshot: Snapshot): void {
   if (labelEnrichment === null) return;
-  if ('error' in snapshot || !snapshot.playing || !snapshot.trackId) return;
+  if (!('playing' in snapshot) || !snapshot.playing || !snapshot.trackId) return;
 
   const trackId = snapshot.trackId;
   if (labelByTrack.has(trackId) || labelInFlight.has(trackId)) return;
@@ -603,49 +604,6 @@ async function enrichRecordedPlay(playId: number, record: NewPlayRecord): Promis
   }
 }
 
-/**
- * Project a snapshot onto the fields the observer needs.
- *
- * Returns null when nothing is playing, which the observer treats as a play boundary.
- */
-function toPlaybackSample(snapshot: Snapshot): PlaybackSample | null {
-  if ('error' in snapshot || !snapshot.playing) return null;
-  if (!snapshot.trackId || snapshot.progressMs === null || snapshot.durationMs === null) return null;
-
-  const enrichmentData = snapshot.enrichment;
-  return {
-    trackId: snapshot.trackId,
-    title: snapshot.track ?? '',
-    artistName: snapshot.artist ?? '',
-    albumName: snapshot.album ?? '',
-    progressMs: snapshot.progressMs,
-    durationMs: snapshot.durationMs,
-    isPlaying: snapshot.isPlaying,
-    isrc: enrichmentData?.isrc ?? null,
-    artistId: enrichmentData?.primaryArtistId ?? null,
-    releaseDate: enrichmentData?.releaseDate ?? null,
-    ageYears: enrichmentData?.ageYears ?? null,
-    following: enrichmentData?.following ?? null,
-    // ⚠️ U5, BR-41.1. The MCP `getNowPlaying` this sample is built from returns NO context (BR-41.2),
-    // which is why `context_type` was null on every live play since v1 while backfilled rows carried
-    // it — the field was available exactly where the outcome variable was not. These two come from
-    // `GET /me/player/currently-playing`, fetched once per TRACK by the tick handler.
-    //
-    // ⚠️ `null` on the first tick of a track, because the fetch has not returned yet — which is
-    // *unknown*, and correct. The play row is not written until the play CLOSES, by which time the
-    // value has arrived; this sample feeds the display, where a one-tick delay costs nothing.
-    //
-    // ⚠️ EVIDENCE ONLY, never a rule input (BR-41.3/41.5). `contextUri` goes stale on its own, and
-    // `contextType` cannot tell the AI DJ from a radio station — both are `type: playlist`.
-    contextType: playbackContext.get(snapshot.trackId).contextType,
-    contextUri: playbackContext.get(snapshot.trackId).contextUri,
-    // U4 / schema v5. `?? null` is the right coalesce here and `?? false` would be a defect:
-    // enrichment that has not landed, and a `GET /tracks/{id}` that failed, both arrive as
-    // absent — and neither is evidence that the track is clean (BR-31.3b).
-    explicit: enrichmentData?.explicit ?? null,
-    albumType: enrichmentData?.albumType ?? null,
-  };
-}
 
 /**
  * ## U4: the rules engine, wired in dry-run
@@ -840,7 +798,7 @@ if (repository !== null) {
           const inProgress = coordinator?.inProgress ?? null;
           if (inProgress === null) return null;
           const snapshot = nowPlaying.current;
-          if ('error' in snapshot || !snapshot.playing) return null;
+          if (!('playing' in snapshot) || !snapshot.playing) return null;
           if (!snapshot.trackId || snapshot.progressMs === null) return null;
           if (snapshot.trackId !== inProgress.trackId) return null;
           return {
@@ -1666,7 +1624,7 @@ function registerEvaluationTick(): void {
 
 /** Project a snapshot onto what a rule may read. Null when nothing is playing. */
 function toEvaluationSample(snapshot: Snapshot) {
-  if ('error' in snapshot || !snapshot.playing) return null;
+  if (!('playing' in snapshot) || !snapshot.playing) return null;
   if (!snapshot.trackId) return null;
 
   const enrichmentData = snapshot.enrichment;
@@ -1701,7 +1659,7 @@ function toEvaluationSample(snapshot: Snapshot) {
 if (observer) {
   nowPlaying.on('tick', (snapshot: Snapshot) => {
     try {
-      observer!.observe(toPlaybackSample(snapshot), Date.now());
+      feedObserver(observer!, snapshot, Date.now(), (trackId) => playbackContext.get(trackId));
     } catch (error) {
       // Recording must never interfere with the display.
       console.error('[history] observe failed:', error);

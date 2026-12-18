@@ -1341,3 +1341,14 @@ anonymous manifest HTTP 200).
   not be writable over the share; DSM ACL inheritance unverified); the compose comparison uses `awk` only, since
   `cmp` on DSM is unverified. **Not yet verified on Machine 2**: the whole task (first run), whether the `@` folder is
   hidden from the share and survives a DSM update.
+
+## 2026-12-18 — DSM's script box holds 8,192 characters; the deploy task trimmed to fit
+
+- **Owner**, pasting `deploy-task.sh` into Task Scheduler: *"some of your settings are invalid" "Maximum length of this
+  field is 8192"*. Measured: the file was 10,838 characters; its code alone 7,142.
+- **Changed**: the long comments removed from `deploy-task.sh` (their content is in BR-99, IN-U11-8 and INSTALL-SERVER
+  N8); a 4-line ASCII header kept. Now **7,570 characters, ASCII, 190 lines** (7,760 even if each line break counted
+  twice). `accept-compose.sh` lost a non-ASCII warning sign. Code unchanged; tests unchanged and green.
+- **Guard added**: `test/deployTask.test.ts` fails if either script exceeds 7,800 characters, contains non-ASCII, or
+  would exceed 8,192 with CRLF line breaks; positive control included. It caught the warning sign in
+  `accept-compose.sh` on its first run.

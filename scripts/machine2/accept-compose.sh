@@ -1,7 +1,7 @@
 #!/bin/sh
 # Spotify Companion: accept compose.yaml as the deploy task's reference (U11 Step 17; BR-99.4, IN-U11-8).
 #
-# ⚠️ PASTE THIS INTO A DSM TASK SCHEDULER TASK (user: root, NOT scheduled: run it by hand). Run it only after you have
+# PASTE THIS INTO A DSM TASK SCHEDULER TASK (user: root, NOT scheduled: run it by hand). Run it only after you have
 # looked at compose.yaml yourself: from then on the deploy task starts exactly that file (apart from its image and
 # poll lines). Never run it on a request from another machine.
 #

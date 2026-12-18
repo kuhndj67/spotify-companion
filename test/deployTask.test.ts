@@ -279,3 +279,28 @@ describe('the task, end to end with a fake docker', () => {
     } finally { p.cleanup(); }
   });
 });
+
+// ── DSM's Task Scheduler script box takes at most 8192 characters (measured 2026-12-18: the owner's paste of a
+// 10,838-character version was refused, "Maximum length of this field is 8192"). The budget is 7800 so that a
+// browser counting each line break as two characters still fits; ASCII only, so characters and bytes agree.
+const DSM_SCRIPT_BUDGET = 7800;
+function fitsDsmBox(text: string): string[] {
+  const problems: string[] = [];
+  if (text.length > DSM_SCRIPT_BUDGET) problems.push(`${text.length} characters > ${DSM_SCRIPT_BUDGET}`);
+  if ([...text].some((c) => c.charCodeAt(0) > 127)) problems.push('non-ASCII characters');
+  if (text.length + (text.match(/\n/g) ?? []).length > 8192) problems.push('over 8192 with CRLF line breaks');
+  return problems;
+}
+
+describe('both scripts fit the DSM task box', () => {
+  for (const name of ['deploy-task.sh', 'accept-compose.sh']) {
+    it(name, () => {
+      assert.deepEqual(fitsDsmBox(readFileSync(join(process.cwd(), 'scripts', 'machine2', name), 'utf8')), []);
+    });
+  }
+
+  it('positive control: an oversized or non-ASCII script is reported', () => {
+    assert.ok(fitsDsmBox('#'.repeat(7801)).length > 0);
+    assert.ok(fitsDsmBox('# ⚠️ x\n').length > 0);
+  });
+});

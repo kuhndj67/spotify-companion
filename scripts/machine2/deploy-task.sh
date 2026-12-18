@@ -1,28 +1,8 @@
 #!/bin/sh
-# Spotify Companion: the deploy task for a Synology server (U11 Step 17; IN-U11-8, BR-99 as amended 2026-12-18).
-#
-# ⚠️ PASTE THIS INTO A DSM TASK SCHEDULER TASK (user: root, every minute). NEVER STORE IT ON A SHARE AND RUN IT
-# FROM THERE: a root task that runs a file other machines can write hands root on the server to anything that can
-# write that file.
-#
-# What it does, once a minute: if <project>/deploy/request exists, it takes that one request, checks it strictly,
-# runs it, and writes <project>/deploy/result and one line in <project>/deploy/history.log. Requests (one line):
-#
-#   <id> status | <id> logs | <id> stop | <id> start | <id> recreate | <id> deploy <version>
-#
-#   <id>       1-40 of [0-9A-Za-z-], echoed in the result so the sender can match it
-#   <version>  the image tag form, e.g. 1.0.0-beta.11 (only ghcr.io/kuhndj67/spotify-companion, never `latest`)
-#
-# Before start, recreate and deploy, compose.yaml must equal the root-only reference copy except its `image:` line
-# (this image at a valid version) and its `POLL_INTERVAL_MS:` line (1000-60000). Anything else: refused, nothing
-# started. The reference is changed only after a successful start/recreate/deploy, or by the owner's separate,
-# unscheduled `accept-compose.sh` task.
-#
-# Everything a share writer can touch is treated as hostile: no symlink is followed, no file it planted is written
-# through, a refused request is never echoed back.
-#
-# Test hook: DEPLOY_TASK_LIB=1 defines the functions and runs nothing (test/deployTask.test.ts). The paths can be
-# overridden by environment for the tests; the real task sets none of them.
+# Spotify Companion deploy task (U11 Step 17; BR-99, IN-U11-8; docs/INSTALL-SERVER.md N8).
+# PASTE INTO A DSM TASK (user root, every minute). Never run it from a file on a share: a root task running a
+# file others can write gives them root. Requests: <id> status|logs|stop|start|recreate|deploy <version>
+# DSM limits this box to 8192 characters: test/deployTask.test.ts keeps the file under 7800.
 
 set -u
 umask 022
@@ -42,19 +22,14 @@ LOCK="$REF_DIR/lock"
 
 VERSION_RE='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'
 
-# ---------------------------------------------------------------------------------------------------------------
-# parse_request LINE: sets REQ_ID, REQ_VERB, REQ_VERSION. Returns 0 when accepted, 2 when refused (BR-99.1).
-# ---------------------------------------------------------------------------------------------------------------
 parse_request() {
   REQ_ID=''; REQ_VERB=''; REQ_VERSION=''
   _line=$1
   [ -n "$_line" ] || return 2
   [ "${#_line}" -le "$MAX_REQUEST_BYTES" ] || return 2
-  # Only these characters, before any word splitting: no quotes, no $, no glob, no tab, no newline.
   case $_line in *[!0-9A-Za-z.\ -]*) return 2 ;; esac
   case $_line in ' '*|*' '|*'  '*) return 2 ;; esac
   set -f
-  # shellcheck disable=SC2086  # deliberate: split on single spaces, globbing off, charset already checked
   set -- $_line
   set +f
   [ $# -ge 2 ] || return 2
@@ -74,16 +49,10 @@ parse_request() {
   return 0
 }
 
-# ---------------------------------------------------------------------------------------------------------------
-# The compose check (BR-99.3).
-# ---------------------------------------------------------------------------------------------------------------
-
-# Replace the values of the two lines that may differ, keeping their indentation.
 normalise_compose() {
   sed -E 's#^([[:space:]]*image:[[:space:]]*).*$#\1<IMAGE>#; s#^([[:space:]]*POLL_INTERVAL_MS:[[:space:]]*).*$#\1<POLL>#' "$1"
 }
 
-# Every image: line names this image at a valid version; every POLL_INTERVAL_MS: line is 1000-60000.
 check_allowed_values() {
   _bad=$(sed -nE 's#^[[:space:]]*image:[[:space:]]*(.*)$#\1#p' "$1" | while IFS= read -r _v; do
     case $_v in
@@ -100,7 +69,6 @@ check_allowed_values() {
   return 0
 }
 
-# compose_matches_reference CANDIDATE REFERENCE: 0 when only the allowed lines differ; else 1 with CHECK_MESSAGE.
 compose_matches_reference() {
   CHECK_MESSAGE=''
   if [ ! -f "$2" ] || [ -L "$2" ]; then CHECK_MESSAGE='no reference copy: run the accept-compose task first'; return 1; fi
@@ -110,7 +78,6 @@ compose_matches_reference() {
   _b=$(mktemp) || { rm -f "$_a"; return 1; }
   normalise_compose "$1" > "$_a"
   normalise_compose "$2" > "$_b"
-  # awk only (no cmp/diff dependency on the server): prints the first differing line number, or nothing when equal.
   _n=$(awk 'NR==FNR { a[FNR] = $0; n = FNR; next }
             { m = FNR; if (!(FNR in a) || a[FNR] != $0) { print FNR; found = 1; exit } }
             END { if (!found && m != n) print (m < n ? m + 1 : n + 1) }' "$_b" "$_a")
@@ -120,9 +87,6 @@ compose_matches_reference() {
   return 1
 }
 
-# ---------------------------------------------------------------------------------------------------------------
-# Docker.
-# ---------------------------------------------------------------------------------------------------------------
 compose() { docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" "$@"; }
 
 container_facts() {
@@ -145,7 +109,6 @@ wait_for_health() {
   return 1
 }
 
-# Write the image line into compose.yaml IN PLACE (keeps its owner and ACL, BR-99.4), only after the result passes.
 set_image_in_place() {
   _tmp=$(mktemp) || return 1
   sed -E "s#^([[:space:]]*image:[[:space:]]*).*\$#\\1$IMAGE_REPO:$1#" "$COMPOSE_FILE" > "$_tmp"
@@ -155,9 +118,6 @@ set_image_in_place() {
 
 accept_reference() { cp "$COMPOSE_FILE" "$REF.tmp" && chmod 600 "$REF.tmp" && mv -f "$REF.tmp" "$REF"; }
 
-# ---------------------------------------------------------------------------------------------------------------
-# Running one request.
-# ---------------------------------------------------------------------------------------------------------------
 run_request() {
   EXIT=0; MESSAGE=''; LOGS=''
   case $REQ_VERB in
@@ -176,7 +136,6 @@ run_request() {
       fi
       if [ "$EXIT" -eq 0 ]; then
         if [ "$REQ_VERB" = recreate ]; then _flags='--force-recreate'; else _flags=''; fi
-        # shellcheck disable=SC2086
         if ! compose up -d $_flags >/dev/null 2>&1; then
           EXIT=1; MESSAGE='docker compose up failed'
         elif wait_for_health; then
@@ -189,7 +148,6 @@ run_request() {
   container_facts
 }
 
-# A file the task writes in the drop folder: never through a planted symlink, never appending to one.
 safe_target() { [ ! -L "$1" ] && { [ ! -e "$1" ] || [ -f "$1" ]; }; }
 
 write_result() {
@@ -211,7 +169,6 @@ main() {
   [ -d "$DROP" ] && [ ! -L "$DROP" ] || exit 0
   [ -e "$DROP/request" ] || [ -L "$DROP/request" ] || exit 0
   [ -d "$REF_DIR" ] && [ ! -L "$REF_DIR" ] || exit 0
-  # One run at a time; a lock older than 30 minutes is left over from a crash.
   if [ -d "$LOCK" ] && [ -n "$(find "$LOCK" -maxdepth 0 -mmin +30 2>/dev/null)" ]; then rmdir "$LOCK" 2>/dev/null; fi
   mkdir "$LOCK" 2>/dev/null || exit 0
   trap 'rmdir "$LOCK" 2>/dev/null' EXIT

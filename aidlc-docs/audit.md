@@ -1372,3 +1372,6 @@ anonymous manifest HTTP 200).
   **Positive controls run**: sweep removed → 1 failure; the shared name restored → 6 failures; restored
   byte-identical. `npm run verify` green (2,011 pass, 1 skipped: symlinks on Windows). **Not yet verified**: that the
   new naming is read fresh on this PC (after the re-paste).
+- **Verified after the re-paste** (19:40:18Z): `npm run deploy:remote -- status` was answered at 19:41:01Z and printed
+  by the helper at 19:41:03Z, exit 0; `result.<id>` deleted after printing. The old shared `result` file is left over
+  from the previous version and is harmless.

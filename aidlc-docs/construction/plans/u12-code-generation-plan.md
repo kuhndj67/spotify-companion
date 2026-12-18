@@ -83,9 +83,11 @@ Each step lists what it builds, its tests, and the design it implements. Paths a
   send a read while it says it sends nothing); a `Retry-After` beyond ten years is taken as ten years
   (`MAX_RETRY_AFTER_S`), never as absent; `describeConnection` takes the clock rendering as a parameter (the zone is
   the caller's, Step 14). U12's PBT table joins `propertyObligations` at Step 9, when PBT-106…110 exist.
-- [ ] **Step 2 — State store** (LC-99): `src/spotify/ConnectionStateStore.ts`: load (`file | missing |
+- [x] **Step 2 — State store** (LC-99): `src/spotify/ConnectionStateStore.ts`: load (`file | missing |
   unreadable`), validate, write by `writeFileAtomic`. Guard tests: truncated, invalid JSON, wrong type → `unreadable`;
   missing → `running`; a failing writer returns `{ ok: false }`. *BR-105, P-107, P-108.*
+  ✅ 2026-12-18: `test/connectionStateStore.test.ts`, 20 tests (14 bad files, each `unreadable` and untouched); 4
+  mutations each caught. Every known field is required and never defaulted; unknown extra fields are ignored.
 - [ ] **Step 3 — The gate** (LC-98): `src/spotify/SpotifyGate.ts`, `SpotifyPausedError`; transitions as a pure
   function plus the holder; single-flight reason read; denial counts and log lines (BR-111). Tests: **PBT-106**,
   **PBT-108** (with arbitrary reasons including *rate limit* and *429*); 20 concurrent refusals → one read; *Resume*

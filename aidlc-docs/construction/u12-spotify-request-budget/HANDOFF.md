@@ -4,8 +4,8 @@
 
 ## ▶ Current state (2026-12-18) — Code Generation, on branch `u12-code-generation` (from `main` after PR #36)
 
-Plan: [`plans/u12-code-generation-plan.md`](../plans/u12-code-generation-plan.md), 16 steps, approved. **Step 1 done**
-(connection decisions, `src/spotify/connection.ts`, PBT-101…105). **Next: Step 2**, the state store.
+Plan: [`plans/u12-code-generation-plan.md`](../plans/u12-code-generation-plan.md), 16 steps, approved. **Steps 1–2 done**
+(connection decisions, `src/spotify/connection.ts`, PBT-101…105; the state store). **Next: Step 3**, the gate.
 
 Machine 2 (2026-12-18, through the deploy task): recreated by the owner's request, running and healthy on
 `1.0.0-beta.10` with `POLL_INTERVAL_MS=7000`.

@@ -1278,3 +1278,100 @@ anonymous manifest HTTP 200).
   property tests generate (1, 3, 5 s, per the 2026-10-30 entry), and skip confirmation's 3 s grace would leave more
   skips `unconfirmed` (~57% at 7 s, inferred the same way as the ~40% at 5 s, not measured). Nothing on the share was
   changed.
+
+## 2026-12-18 — Machine 2 poll set to 7 s on the share; U11 Step 17 reopened: request file + DSM task
+
+- **Owner**: *"I need to manually rebuild the project before it's picked up... but you can update the share to make
+  that task trivial."* Read as Q2's option (a). **Done**: Machine 2's `compose.yaml` over the share, one line,
+  `POLL_INTERVAL_MS: 5000` → `7000` (diff checked: the only change; the original kept in the session scratchpad). It
+  takes effect at the owner's next rebuild. ⚠️ 7 s is outside the classifier's tested poll intervals (1, 3, 5 s) and
+  leaves more skips `unconfirmed` (~57%, inferred); raised to the owner before the edit.
+- **Measured** (unauthenticated or read-only, from this PC): SSH 222 and DSM 5000/5001 answer; DSM lists
+  `SYNO.Docker.Project` and `SYNO.Core.TaskScheduler`. The app's port **3443 is closed** on Machine 2's LAN address;
+  `history.db` last written 2026-12-16 11:25 local; **no `history.db.lock`** (held while running, deleted on an orderly
+  stop). So the app is very probably **stopped** since 2026-12-16 (the owner stopped it for the lockout), although the
+  owner believed it running. Not confirmed from inside.
+- ⚠️ **Security-posture fact, surfaced**: this PC's share access reads and writes the whole project folder on Machine 2,
+  including `compose.yaml` and `secrets/app/` (Spotify credentials, session key, OIDC client secret, TLS key). File
+  names were listed; no secret was opened. Anything running as the owner here can change what the next rebuild runs.
+- **Owner, on a deploy pipeline** (start, stop, rebuild, status, logs): chose **a request file on the share, executed
+  by a root task in DSM Task Scheduler** (recommended) over the October design (SSH forced command, IN-U11-8, never
+  built: non-administrator SSH on DSM still unverified) and over the DSM Web API (would put a DSM administrator
+  credential on this PC). And **keep the share, with an integrity check**: the root script refuses a `compose.yaml`
+  that differs from a root-owned reference outside the lines it may change.
+- This **amends U11's approved Infrastructure Design (IN-U11-8) and BR-99**: the amendment is written for approval
+  after a read-only probe. The probe script is given to the owner to paste into a one-time root task; it is **not**
+  stored on the share, because a root task running a file this PC can write would give anything on this PC root on
+  Machine 2. Branch `u11-deploy-path`, stacked on `spotify-request-budget` (PR #36), as both append here.
+
+## 2026-12-18 — Machine 2 probe results; IN-U11-8 and BR-99 amendment written
+
+- **Owner**: *"scheduled tasks can run down to 'every minute', Probe has been run."*
+- **Measured** (the read-only probe, run once as root from Task Scheduler; output read over the share and deleted):
+  DSM 7.2.2-72806 Update 11; `docker` 24.0.2 (API 1.43); Compose v2.20.1 as `docker compose` and `docker-compose`;
+  container `spotify-companion` **`Exited (0) 2 days ago`** on `…:1.0.0-beta.10` (confirms the app is stopped);
+  Compose labels: project `spotify-companion`, working directory and file in the project folder (the project
+  Container Manager shows); the project folder is owned by the owner's DSM administrator account with ACLs.
+- ⚠️ **The running container had `POLL_INTERVAL_MS=3000`.** The owner's 2026-10-30 edit to 5000 was never applied (no
+  rebuild after it). So Machine 2 polled at **3 s** throughout, including the lockouts; this morning's correction was
+  right about the running app, and the "re-correction" was right only about the file. The 7 s now in the file applies
+  at the next recreate.
+- **Written for approval**: BR-99 amended (one-line requests: `status`, `logs`, `stop`, `start`, `recreate`,
+  `deploy <version>`; the compose check against a root-only reference; in-place edits keep the owner's ACL; one at a
+  time; health reported; an agent changes the live deployment only when the owner asks) and IN-U11-8 amended (drop
+  folder, a root task every minute with its script pasted into DSM, the reference in a root-only `@` folder, an
+  unscheduled *accept compose* task, `npm run deploy:remote`). The first approved texts are kept in `<details>`.
+
+## 2026-12-18 — IN-U11-8 / BR-99 amendment approved; the deploy path built
+
+- **Owner**: *"approve the amendment and build the pipeline"*.
+- **Built** on `u11-deploy-path`: `scripts/machine2/deploy-task.sh` (the root task, pasted into DSM: `parse_request`,
+  the compose check, the six verbs, result and history files, a lock in the root-only folder, no symlink followed or
+  written through, a refused request never echoed), `scripts/machine2/accept-compose.sh` (unscheduled, run by the
+  owner), `scripts/remote-deploy.mjs` / `npm run deploy:remote` (`--plan` is smoke's safe mode), INSTALL-SERVER **N8**,
+  a CLAUDE.md command line.
+- **Tests**: `test/deployTask.test.ts`, 15, through `sh` with a recording fake `docker`: every accepted request form
+  and 27 refused ones; compose differences (an added root mount, a changed port binding, a removed line, an appended
+  `privileged`, another image, `latest`, poll values out of range or quoted); whole runs (status; refusal; deploy
+  rewriting only the image line in place and accepting the reference; tampered compose refused for start, recreate
+  and deploy with nothing started; recreate with `--force-recreate`; no reference; the lock; planted symlinks).
+  **Positive controls run**: the compose check disabled → 2 failures; the character check removed → 1 failure; the
+  awk equality always true → 2 failures; each restored byte-identical. `npm run verify` green (2,007 pass).
+- Changed while building: the drop folder is created over the share, not by the root task (a root-created folder may
+  not be writable over the share; DSM ACL inheritance unverified); the compose comparison uses `awk` only, since
+  `cmp` on DSM is unverified. **Not yet verified on Machine 2**: the whole task (first run), whether the `@` folder is
+  hidden from the share and survives a DSM update.
+
+## 2026-12-18 — DSM's script box holds 8,192 characters; the deploy task trimmed to fit
+
+- **Owner**, pasting `deploy-task.sh` into Task Scheduler: *"some of your settings are invalid" "Maximum length of this
+  field is 8192"*. Measured: the file was 10,838 characters; its code alone 7,142.
+- **Changed**: the long comments removed from `deploy-task.sh` (their content is in BR-99, IN-U11-8 and INSTALL-SERVER
+  N8); a 4-line ASCII header kept. Now **7,570 characters, ASCII, 190 lines** (7,760 even if each line break counted
+  twice). `accept-compose.sh` lost a non-ASCII warning sign. Code unchanged; tests unchanged and green.
+- **Guard added**: `test/deployTask.test.ts` fails if either script exceeds 7,800 characters, contains non-ASCII, or
+  would exceed 8,192 with CRLF line breaks; positive control included. It caught the warning sign in
+  `accept-compose.sh` on its first run.
+
+## 2026-12-18 — First runs on Machine 2; one shared result file read stale over SMB; answers now per request
+
+- **Owner**: both DSM tasks created; *accept compose* run. First `status` answered at 19:07:01Z: container `exited`,
+  last health `unhealthy`, image `1.0.0-beta.10`, `poll_ms=3000`. `logs` answered at 19:15:02Z (last lines: several
+  restarts by SIGTERM, two `503 Turnstile Unavailable` from Spotify on startup). `/volume1/@companion-deploy` is not
+  visible over the share (`ls` from this PC: no such file).
+- **Found**: the task answered every request within a minute, but the helper never saw the answers. Measured: while
+  one process here polled `deploy/result` every 5 s, every process on this PC (fresh `node`) read the previous answer
+  for minutes after the NAS replaced the file (19:27:42–19:29:23, answer written 19:28:02). Once, with the request
+  written by another program, a poller did see the change within 15 s, so it is intermittent; the mechanism (SMB
+  handle or lease caching against a file replaced locally on the NAS) is **inferred, not measured**.
+- **Changed**: the task writes each answer to `deploy/result.<id>` (a name this PC has never opened), plain
+  `deploy/result` only when no id could be read, and sweeps `result.*` regular files older than a day. The helper
+  waits for `result.<id>`, prints it and deletes it. BR-99.5, IN-U11-8 and INSTALL-SERVER N8 updated. The script is
+  7,766 characters: the owner pastes it again.
+- **Tests**: one added (answer in `result.<id>`, nothing in `result`, a day-old answer swept, a recent one kept).
+  **Positive controls run**: sweep removed → 1 failure; the shared name restored → 6 failures; restored
+  byte-identical. `npm run verify` green (2,011 pass, 1 skipped: symlinks on Windows). **Not yet verified**: that the
+  new naming is read fresh on this PC (after the re-paste).
+- **Verified after the re-paste** (19:40:18Z): `npm run deploy:remote -- status` was answered at 19:41:01Z and printed
+  by the helper at 19:41:03Z, exit 0; `result.<id>` deleted after printing. The old shared `result` file is left over
+  from the previous version and is harmless.

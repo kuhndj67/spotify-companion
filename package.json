@@ -31,6 +31,7 @@
     "db:restore": "node --import tsx scripts/restore-history.mjs",
     "db:verify-backups": "node --import tsx scripts/verify-all-backups.mjs",
     "corpus:compare": "node --import tsx scripts/compare-corpora.mjs",
+    "deploy:remote": "node scripts/remote-deploy.mjs",
     "verify:up": "node scripts/verify-install.mjs up",
     "verify:down": "node scripts/verify-install.mjs down",
     "protect": "node scripts/protect.mjs",

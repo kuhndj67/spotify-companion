@@ -128,6 +128,7 @@ npm run db:restore -- --self-test                   # proves the verifier can FA
 npm run db:verify-backups                           # read-only sweep over data/
 npm run verify:up                                   # throwaway second install on :3011 (--candidate: on the working tree)
 npm run verify:down                                 # remove it and PROVE the live deployment unchanged
+npm run deploy:remote -- status                     # Machine 2's deploy task (status|logs read; stop|start|recreate|deploy only on the owner's ask)
 
 node scripts/hypothesis-gate.mjs                    # Phase 2 gate. Read-only. Its confirmatory run is SPENT
 npm run reclassify                                  # re-derive outcomes from trails (dry run by default)

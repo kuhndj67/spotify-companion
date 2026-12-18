@@ -2,6 +2,15 @@
 
 **The single entry point for U11.** Read this, then the current stage's document.
 
+## ▶ 2026-12-18 — Step 17 reopened: request file + DSM Task Scheduler (owner)
+
+The owner chose a **request file on the share, run by a root task in DSM Task Scheduler**, with a `compose.yaml`
+integrity check against a root-owned reference, replacing IN-U11-8's SSH forced command (never built). Verbs: start,
+stop, rebuild/deploy a published version, status, recent logs. **Probe done** (2026-12-18; results in IN-U11-8). **Amendment approved** (2026-12-18) and **built**: `scripts/machine2/deploy-task.sh`,
+`accept-compose.sh`, `npm run deploy:remote`, INSTALL-SERVER N8, `test/deployTask.test.ts` (15 tests; two mutants caught).
+**Next**: the owner creates the two DSM tasks (N8); then `status`, `logs`, `recreate` (applies the 7 s poll). Also measured: the app on Machine 2 is very probably stopped since 2026-12-16 (port
+3443 closed, no `history.db.lock`). Branch `u11-deploy-path`. See `audit.md` 2026-12-18.
+
 ## ▶ Current state (2026-10-24) — Code Generation Part A Steps 1–9 ✅ on `u11-code-generation`; ⛔ Step 10 (the deployment by hand and the sign-in retest) waits for the owner
 
 [`plans/u11-functional-design-plan.md`](../plans/u11-functional-design-plan.md): Q1–Q11 for the owner, plus six

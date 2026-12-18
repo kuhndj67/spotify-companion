@@ -1,7 +1,7 @@
 # Infrastructure Design Plan — U12: Spotify Request Budget
 
 **Date**: 2026-12-17 · **Stage**: CONSTRUCTION — Infrastructure Design, Unit U12
-**Status**: Q1 = **A** (owner, 2026-12-18). Deliverables written: `infrastructure-design/infrastructure-design.md` (**IN-U12-1…6**) and `deployment-architecture.md`; awaiting approval.
+**Status**: Q1 = **A** (owner, 2026-12-18). Deliverables written: `infrastructure-design/infrastructure-design.md` (**IN-U12-1…6**) and `deployment-architecture.md`; ✅ **Infrastructure Design APPROVED** (owner, 2026-12-18).
 **Workspace root**: `D:/Software/Spotify` · **Project type**: Brownfield
 **Inputs**: U12 FD (approved 2026-12-17) BR-100…111 · U12 NFR Design (approved 2026-12-17) P-102…111, LC-97…109,
 PBT-101…110 · U10 infrastructure (FR-76 before-change backup, the `:3011` verification install) · U11 (Machine 2 is

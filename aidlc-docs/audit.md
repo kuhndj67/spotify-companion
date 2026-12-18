@@ -1240,3 +1240,17 @@ anonymous manifest HTTP 200).
   hourly poll; real credentials would poll on Machine 2's Spotify app registration and spend its quota; an hourly poll
   would make "nothing sent while paused" trivially true. The denial counts (BR-111) make it an observation instead.
 - The Machine 2 archive is the owner's step, at Build & Test. Awaiting approval.
+
+## 2026-12-18 — U12 Infrastructure Design approved; Code Generation plan written; a wrong claim corrected
+
+- **Owner**: *"approve the infrastructure design and continue to code generation"*.
+- ⚠️ **Correction.** The 2026-12-16 entry's heading (*"Lockouts continue at 5 s"*) and my note in the Units Question 9
+  answer (*"Machine 2 has polled at 5 s since 2026-10-30"*) were **written without checking and are wrong**.
+  Measured now: the 5 s change (`157b07c`) exists only on `spotify-request-budget`, which has **never been pushed**;
+  at tag `v1.0.0-beta.10`, `compose.server.yaml` sets `POLL_INTERVAL_MS: 3000` and `src/config.ts` defaults to `3000`.
+  So Machine 2 polls at **3 s** unless its compose file was edited by hand (not known here). The owner's *"even with
+  the longer timeouts"* may refer to that belief or to NFR-17's backoff. Corrected in `unit-of-work-plan.md`,
+  `unit-of-work.md` and `requirements.md` §3.11 (this log keeps the wrong heading; it is append-only).
+- **Code Generation plan** (Part 1): `construction/plans/u12-code-generation-plan.md`, 16 steps, Q1 (branch: push the
+  design branch as a pull request first, recommended) and Q2 (the owner sets `POLL_INTERVAL_MS: 5000` on Machine 2 by
+  hand now, recommended). Awaiting approval.

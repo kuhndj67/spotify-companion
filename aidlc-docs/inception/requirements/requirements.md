@@ -511,7 +511,8 @@ backup** by hand.
 From Requirements Questions 37–40 and Units Question 9 = A. Takes in issues **#29** (Spotify's reason and wait) and
 **#30** (a pause). Question 37 (idle polling) was answered separately: the 5 s baseline (done 2026-10-30) and issue
 **#35**, which is **not** in this unit. Why: two hours-long `QUOTA_EXCEEDED` lockouts (2026-10-23, 2026-10-29) and the
-owner's report on 2026-12-16 that lockouts continue at 5 s. Today the only way to stop the requests is stopping the
+owner's report on 2026-12-16 that lockouts continue (⚠️ *corrected 2026-12-18*: not "at 5 s" as first written here; the
+5 s change was never released, so `1.0.0-beta.10` on Machine 2 polls at **3 s** unless its compose file was edited by hand). Today the only way to stop the requests is stopping the
 container, which also stops the page, Settings, Diagnostics and the scheduled backups.
 
 ✅ **Ratified 2026-12-16** (owner: *"yes, approve all three and start U12 design"*; Question 40 = A). Not yet designed or built.

@@ -2,22 +2,22 @@
 
 **The single entry point for U12.** Read this, then the current stage's document.
 
-## ▶ Current state (2026-12-18) — Infrastructure Design WRITTEN (Q1 = A); awaiting the owner's approval
+## ▶ Current state (2026-12-18) — Design ✅ (FD, NFR, Infrastructure); Code Generation plan written, Q1–Q2 and approval wait for the owner
 
-[`infrastructure-design/infrastructure-design.md`](infrastructure-design/infrastructure-design.md) (**IN-U12-1…6**) ·
-[`infrastructure-design/deployment-architecture.md`](infrastructure-design/deployment-architecture.md). No compose
-change; `state/spotify-connection.json` derives its path from the automation state file's folder.
+[`plans/u12-code-generation-plan.md`](../plans/u12-code-generation-plan.md): 16 steps in five parts (pure decisions
+and the gate; the three doors and the structural guard; what the history sees; wiring; screen and documents). Q1:
+push this branch as the design pull request first (precedent), then code on `u12-code-generation`. Q2: the owner
+sets `POLL_INTERVAL_MS: 5000` on Machine 2 now, by hand.
 
-⛔ **Needs the owner later** (Build & Test, before the release): a **Create backup** archive from Machine 2, copied to
-this PC outside the tracked tree. It feeds the Q4 count (read-only, a copy) and the `:3011` rehearsal (IN-U12-4).
+⚠️ **Corrected 2026-12-18**: the 5 s poll change (`157b07c`) was never pushed or released; `1.0.0-beta.10` polls at
+**3 s** (measured at the tag). An earlier note here and in the units plan said Machine 2 polled at 5 s; it was not
+checked and was wrong (unless the owner edited Machine 2's compose by hand).
 
-⚠️ The rehearsal uses `verify:up`'s **placeholder** credentials with `--poll-ms 5000`, never `--probe-credentials`:
-real credentials would poll on the same Spotify app registration as Machine 2.
-
-Next after approval: the Code Generation plan.
+⛔ **Needs the owner later** (Build & Test): a **Create backup** archive from Machine 2.
 
 ## Earlier
 
+- 2026-12-18: Infrastructure Design written and **approved** (IN-U12-1…6).
 - 2026-12-17: Infrastructure Design plan (Q1); measured that schema-8 code opens a schema-9 database and applies nothing.
 - 2026-12-17: NFR Design written and **approved** (P-102…111, LC-97…109, PBT-101…110).
 - 2026-12-17: NFR Design plan Q1–Q4 all A. FD approved with the 15 s bound.

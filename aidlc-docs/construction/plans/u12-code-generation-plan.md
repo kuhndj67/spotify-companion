@@ -1,0 +1,160 @@
+# Code Generation Plan — U12: Spotify Request Budget
+
+**Date**: 2026-12-18 · **Stage**: CONSTRUCTION — Code Generation (Part 1, planning), Unit U12
+**Status**: plan WRITTEN, Q1–Q2 open, awaiting the owner's approval. When approved, this plan is the single source of
+truth for U12's Code Generation.
+**Workspace root**: `D:/Software/Spotify` · **Project type**: Brownfield (modify in place; never duplicate a file)
+**Inputs** (all approved): FD BR-100…BR-111 (2026-12-17) · NFR Design P-102…P-111, LC-97…LC-109, PBT-101…PBT-110
+(2026-12-17) · Infrastructure IN-U12-1…6 (2026-12-18) · requirements FR-83…85 (ratified 2026-12-16) · story **US-35**
+
+---
+
+## Unit context
+
+| | |
+|---|---|
+| **Story** | US-35 (FR-83, FR-84, FR-85) |
+| **Depends on** | U0 (poll, connector client, Web API client), U1 (history, observer, classifier, export), U5 (skip executor and player client), U7 (`NowPlayingService.pause()/resume()`), U10 (migrations with before-change backup, `writeFileAtomic`, Status sources) |
+| **Owns** | `src/spotify/connection.ts`, `SpotifyGate.ts`, `ConnectionStateStore.ts`; `src/history/observerInput.ts`, `ObservationGapRecorder.ts`; `state/spotify-connection.json`; table `observation_gap` (schema 9); `/api/spotify-connection`; close reasons `observation-paused`, `observation-lost`; refusal reason `spotify-paused` |
+| **Interfaces added** | `GET`/`POST /api/spotify-connection` · the `{ paused: PauseView }` snapshot variant on the WebSocket · `coverage.observationGaps` in the JSON export and gap comment lines in the CSV export |
+| **Branch** | Q1 |
+
+### ⚠️ What must not move
+
+- **Recording while `running` is unchanged**, except BR-107's fix: the existing observer, classifier and history
+  tests pass untouched, apart from the ones that encoded the defect (an error tick closing a play), which are changed
+  in Step 8 **with the reason in the commit**.
+- **The skip is never retried** (BR-43.5); automation stays **off** by default and is never armed by a step.
+- `data/` is never written by a test or a step. **This PC's container stays stopped**: no `docker compose up` here;
+  images are built only as the `:3011` **candidate**.
+- Nothing on Machine 2 is changed by an agent. Its backup, the tag push and its `image:` line are the owner's.
+- No step sends a request to Spotify with the real credentials. Tests use fakes; `:3011` uses the placeholder.
+
+## Ordering principle
+
+As for U10 and U11: pure decisions first, each with its property test and a positive control; then the impure parts
+around them; then wiring; then UI; then documents. **Every step ends with `npm run verify` green and its own commit.**
+The one test that must fail first (BR-107.2, an error tick must not close a play) is written and **seen failing on
+today's code** before Step 8 changes anything.
+
+---
+
+## Questions (before approval)
+
+### Q1 — Branch and pull requests
+
+`spotify-request-budget` has never been pushed. It holds 12 commits: the request-budget round, U12's design, **and the
+5 s poll change** (`157b07c`, code and compose files). The U11 precedent: the design branch's pull request merged
+first, then a code branch from `main`.
+
+| | Option |
+|---|---|
+| **A** | ⭐ **Precedent**: push `spotify-request-budget` and open its pull request now (design + the 5 s poll change); you merge it; then `u12-code-generation` from `main`, one commit per step, its own pull request at the end. Reviews stay small, and the 5 s change reaches `main` now |
+| **B** | **One branch**: continue on `spotify-request-budget` and open one pull request when the code is done |
+
+[Answer]:
+
+### Q2 — Relief on Machine 2 before U12 ships
+
+`1.0.0-beta.10` reads `POLL_INTERVAL_MS` from its compose file; the server template sets `3000` (measured at the tag).
+Unless you changed it by hand, Machine 2 polls every 3 s today, about 1,200 requests an hour.
+
+| | Option |
+|---|---|
+| **A** | ⭐ **You edit one line on Machine 2 now**: `POLL_INTERVAL_MS: 3000` → `5000` in its compose file, then restart the container. No release; works with `beta.10` as it is; ~40% fewer requests from today. (If it already says 5000, nothing to do; please tell me which it says) |
+| **B** | **Wait for U12** (`1.0.0-beta.11` carries the 5 s default and the pause) |
+
+[Answer]:
+
+---
+
+## Steps
+
+Each step lists what it builds, its tests, and the design it implements. Paths are as in LC-97…LC-109.
+
+### Part A — Pure decisions and the gate
+
+- [ ] **Step 1 — Connection decisions** (LC-97): `src/spotify/connection.ts`: `connectionMode`, `admit`,
+  `parseRetryAfter`, `readRefusalReason`, `waitFrom`, `describeConnection`, the fixed per-mode sentences, the named
+  constants (P-111). Tests: **PBT-101, 102, 103, 104, 105**; example tests for every sentence in
+  `frontend-components.md` §1. *BR-101, 103.4–103.6, 110.*
+- [ ] **Step 2 — State store** (LC-99): `src/spotify/ConnectionStateStore.ts`: load (`file | missing |
+  unreadable`), validate, write by `writeFileAtomic`. Guard tests: truncated, invalid JSON, wrong type → `unreadable`;
+  missing → `running`; a failing writer returns `{ ok: false }`. *BR-105, P-107, P-108.*
+- [ ] **Step 3 — The gate** (LC-98): `src/spotify/SpotifyGate.ts`, `SpotifyPausedError`; transitions as a pure
+  function plus the holder; single-flight reason read; denial counts and log lines (BR-111). Tests: **PBT-106**,
+  **PBT-108** (with arbitrary reasons including *rate limit* and *429*); 20 concurrent refusals → one read; *Resume*
+  with a failing writer → closed and `503`-shaped result; *Pause* with a failing writer → closed, `saved: false`.
+  *BR-100–104, P-102, P-104, P-106, P-107.*
+
+### Part B — The three doors and the structural guard
+
+- [ ] **Step 4 — Door 2** (LC-100): `SpotifyWebApiClient` asks the gate in `get` and the token refresh (P-103);
+  a `429` reports to the gate with `Retry-After` and the body; the reason read as purpose `read-reason`. Guard test:
+  an injected `fetch` records **zero** calls when denied; removing the check makes it fail. *BR-100.2, 103.2.*
+- [ ] **Step 5 — Door 3** (LC-101): `SpotifyPlayerClient` asks the gate before its `POST`; denial → `refused /
+  spotify-paused` (new `RefusalReason`); `429` reports to the gate; still never retried. Guard test as Step 4.
+  *BR-100.4, BR-43.5.*
+- [ ] **Step 6 — Door 1** (LC-102): `SpotifyMcpClient.#callToolText` asks the gate before `callTool`; a text refusal
+  reports to the gate (triggers the read). Guard test with a fake client: zero `callTool` when denied. *BR-103.3.*
+- [ ] **Step 7 — Structural guard** (LC-109): `test/spotifyGateStructure.test.ts`: `api.spotify.com` /
+  `accounts.spotify.com` in code only in the two door files; positive control with a planted string. *BR-100.3.*
+
+### Part C — What the history sees
+
+- [ ] **Step 8 — Observer input and close reasons** (LC-104): **first**, the BR-107.2 test (an error tick mid-track
+  does not close the play), committed **failing**-then-fixed in one step with the failure output in the commit
+  message. Then `src/history/observerInput.ts`, `PlayObserver.notObserved(cause, atMs)`, the 15 s bound, the two close
+  reasons in `types.ts`, the tick handler in `server.ts`, every `CloseReason` consumer checked (classifier, export,
+  reporting build, `reclassify`). Tests: **PBT-107, PBT-109**; examples for the bound (14 s open, 16 s closed).
+  *BR-107, P-109.*
+- [ ] **Step 9 — Migration 9 and the gap recorder** (LC-105, LC-106): `observation_gap`; repository methods;
+  `ObservationGapRecorder` (open, extend causes, close; close-at-start with `end_inferred`; a failed write counted in
+  `recording_gap`). Tests: **PBT-110**; migration test (8 → 9 on a fixture; an 8-only reader still opens it, as
+  measured); the backup verifier accepts a v9 database. *BR-108.1–108.4.*
+- [ ] **Step 10 — Export** (LC-108 part): `coverage.observationGaps` (JSON) and comment lines (CSV) for gaps that
+  overlap the exported range. Tests: a gap inside, overlapping and outside the range. *BR-108.5.*
+
+### Part D — Wiring
+
+- [ ] **Step 11 — The poll loop** (LC-103): closed modes publish `{ paused: PauseView }` at the base interval with
+  no call; `trial` polls once; NFR-17 state reset on resume; U7's quiesce unchanged. Test: N ticks while paused →
+  zero connector calls; `trial` → one. Every `'error' in snapshot` branch in `src/` reviewed for the new variant.
+  *BR-104, 106.*
+- [ ] **Step 12 — Callers** (LC-107): each catches `SpotifyPausedError` first and treats it as *not attempted*:
+  enrichment, liked set (and `/api/liked/refresh`), catch-up, label sweep ISRC lookup, playback context, skip drain,
+  Diagnostics steps (`skip`, *"not checked: paused"*, plus the *Spotify connection* step). The catch-up once per
+  transition to `running`. Guard tests: per caller, what it did **not** write. *BR-100.4, 109, 110.3.*
+- [ ] **Step 13 — Startup and routes** (LC-108 part): `server.ts` loads the state **before** `nowPlaying.start()`,
+  the catch-up, the liked set and the sweep (P-108); the gate is injected into the three doors; `GET`/`POST
+  /api/spotify-connection` in `api.ts` (exact `{"action": …}`, `400` otherwise, `503` with state read back). Tests:
+  startup with a paused file and recording fakes on all doors → zero requests; route tests. *BR-102, 105.2.*
+
+### Part E — Screen and documents
+
+- [ ] **Step 14 — Indicator, Status light, buttons** (LC-108 part): `spotifyIndicator` for `PauseView` (level,
+  glyph, sentence), the Status source, `public/app.js` buttons in the detail with `aria-live`, `styles.css`. Tests in
+  `statusBar` for every row of `frontend-components.md` §1. **Checked by hand in light and dark** on a host run
+  (`npm start`, `data-dev/`, placeholder-free fakes not needed: the screen can be driven by pausing). *BR-110,
+  frontend §1–§4.*
+- [ ] **Step 15 — Documents**: what `state/` holds (INSTALL-APP, INSTALL-SERVER, INSTALL-DEV, compose comments),
+  CONTRIBUTING's lockout section (*pause instead of stopping the container*), README's feature list if it names
+  controls; `requirements.md` FR-83…85 status. `test/docs.test.ts` green.
+- [ ] **Step 16 — Version and release notes draft**: `1.0.0-beta.11` through the version sources (NFR-34); release
+  notes drafted, including the rollback limits (IN-U12-3). **No tag, no release** (that is Build & Test, after the
+  rehearsal).
+
+### After Code Generation (Build & Test, not this plan)
+
+The owner's Machine 2 backup → the Q4 count on a copy → the `:3011` rehearsal (IN-U12-4, IN-U12-5) → `npm run release
+-- --apply --no-deploy` → the owner's tag push and `image:` line → the live acceptance at the next lockout.
+
+## Story traceability
+
+| US-35 acceptance criterion | Steps |
+|---|---|
+| Pause from the indicator; nothing sent; everything else works; survives a restart | 1–7, 11–14 |
+| Spotify's wait shown, honoured, one try, overridable | 1, 3–6, 11, 14 |
+| Indicator and Status light say nothing is recorded | 1, 14 |
+| A pause never records a stop or a skip; history and export show the gap | 8–10 |
+| Plays recovered as not observed after a pause | 12 |

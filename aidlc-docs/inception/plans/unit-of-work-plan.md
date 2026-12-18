@@ -381,4 +381,4 @@ B) **After U11 closes**, as U12 (same renumbering); Machine 2 stays at 3 s until
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]: **A** (owner, 2026-12-16, question prompt). **U12 — Spotify Request Budget** is built next (Requirements Questions 38–40, FR-83…85); Team Operations **U12 → U13**. Machine 2 has polled at 5 s since 2026-10-30, not 3 s.
+[Answer]: **A** (owner, 2026-12-16, question prompt). **U12 — Spotify Request Budget** is built next (Requirements Questions 38–40, FR-83…85); Team Operations **U12 → U13**. ~~Machine 2 has polled at 5 s since 2026-10-30, not 3 s.~~ ⚠️ *Corrected 2026-12-18*: **wrong, written without checking**. The 5 s change (`157b07c`) was never pushed or released; `1.0.0-beta.10` sets `POLL_INTERVAL_MS: 3000` in its server compose template and defaults to `3000` in code, so Machine 2 polls at 3 s unless its compose file was edited by hand.

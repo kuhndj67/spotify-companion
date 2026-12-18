@@ -73,10 +73,16 @@ Each step lists what it builds, its tests, and the design it implements. Paths a
 
 ### Part A — Pure decisions and the gate
 
-- [ ] **Step 1 — Connection decisions** (LC-97): `src/spotify/connection.ts`: `connectionMode`, `admit`,
+- [x] **Step 1 — Connection decisions** (LC-97): `src/spotify/connection.ts`: `connectionMode`, `admit`,
   `parseRetryAfter`, `readRefusalReason`, `waitFrom`, `describeConnection`, the fixed per-mode sentences, the named
   constants (P-111). Tests: **PBT-101, 102, 103, 104, 105**; example tests for every sentence in
   `frontend-components.md` §1. *BR-101, 103.4–103.6, 110.*
+  ✅ 2026-12-18: `test/spotifyConnection.property.test.ts`, 14 tests; 7 mutations each caught. Decided while
+  building: `admit` lets `read-reason` through in `trial` (and `running`) only, never in `paused`, `waiting` or
+  `unreadable` (narrower than PBT-102's bound, so a refusal from a request in flight at *Pause* cannot make the app
+  send a read while it says it sends nothing); a `Retry-After` beyond ten years is taken as ten years
+  (`MAX_RETRY_AFTER_S`), never as absent; `describeConnection` takes the clock rendering as a parameter (the zone is
+  the caller's, Step 14). U12's PBT table joins `propertyObligations` at Step 9, when PBT-106…110 exist.
 - [ ] **Step 2 — State store** (LC-99): `src/spotify/ConnectionStateStore.ts`: load (`file | missing |
   unreadable`), validate, write by `writeFileAtomic`. Guard tests: truncated, invalid JSON, wrong type → `unreadable`;
   missing → `running`; a failing writer returns `{ ok: false }`. *BR-105, P-107, P-108.*

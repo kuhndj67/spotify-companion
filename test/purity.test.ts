@@ -144,6 +144,10 @@ const PURE_MODULES = [
   // U11 (BR-98): the exit test's verdict, and Diagnostics' Access and WAL rows. Facts and `now` are handed in.
   'maintenance/corpusFingerprint.ts',
   'access/accessDiagnostics.ts',
+  // ─── U12 ─────────────────────────────────────────────────────────────────────────────────────
+  // ⚠️ DECIDES whether a request may reach Spotify (P-102, P-105). A Date.now() here would make the end of a wait
+  // depend on when the gate was asked rather than on the clock it was handed, and PBT-104 would test another clock.
+  'spotify/connection.ts',
 ];
 
 /**

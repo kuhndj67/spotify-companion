@@ -380,8 +380,8 @@ reachable off-machine before Question 11 is decided.
 ## U12 — Spotify Request Budget *(Phase 5)* — declared 2026-12-16, NOT YET DESIGNED
 
 **Purpose**: stop the app's Spotify traffic without stopping the app. Spotify has locked the app out for hours at a
-time (`QUOTA_EXCEEDED`, 2026-10-23 and 2026-10-29), and lockouts continue (owner, 2026-12-16; ⚠️ *corrected 2026-12-18*: at the released **3 s** poll, since the 5 s change was
-never released); the
+time (`QUOTA_EXCEEDED`, 2026-10-23 and 2026-10-29), and lockouts continue (owner, 2026-12-16; Machine 2's compose file sets **5 s** by hand since 2026-10-30, read over the share
+2026-12-18; the release itself defaults to 3 s); the
 only remedy has been stopping the container, which also stops the page, Settings, Diagnostics and the backups.
 
 **Requirements**: **FR-83** a manual pause and resume, through one gate every Spotify request passes · **FR-84**

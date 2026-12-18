@@ -11,7 +11,9 @@ sets `POLL_INTERVAL_MS: 5000` on Machine 2 now, by hand.
 
 ⚠️ **Corrected 2026-12-18**: the 5 s poll change (`157b07c`) was never pushed or released; `1.0.0-beta.10` polls at
 **3 s** (measured at the tag). An earlier note here and in the units plan said Machine 2 polled at 5 s; it was not
-checked and was wrong (unless the owner edited Machine 2's compose by hand).
+checked. ✅ **Re-checked over the share (`U:/companion-server/compose.yaml`)**: the owner did edit it by hand,
+`POLL_INTERVAL_MS: 5000` since 2026-10-30 20:54. Whether the running container was recreated after that is not
+visible from here.
 
 ⛔ **Needs the owner later** (Build & Test): a **Create backup** archive from Machine 2.
 

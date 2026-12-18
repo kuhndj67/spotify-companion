@@ -1263,3 +1263,18 @@ anonymous manifest HTTP 200).
   `u12-code-generation` from `main` after the owner merges.
 - Q2 = A: read as raising Machine 2's `POLL_INTERVAL_MS` by 2000 ms (3000 → 5000), applied when nobody is listening.
   The owner directed the edit on the share; the result is logged below when done.
+
+## 2026-12-18 — Re-correction: Machine 2's compose file already says 5 s; Q2 held for the owner
+
+- PR #36 opened (`spotify-request-budget` → `main`).
+- **Read over the share** (`U:/companion-server/compose.yaml`, read only): `image: …:1.0.0-beta.10`,
+  `POLL_INTERVAL_MS: 5000`, file modified 2026-10-30 20:54. The owner had set 5 s by hand. So the original note (5 s)
+  was right about the configuration and today's correction (3 s) was wrong about Machine 2; it was right only about
+  the release's default. Whether the running container was recreated after the edit (a compose change needs a
+  recreate, not a restart) is **not visible** from the share. Records re-corrected.
+- **Q2 not applied.** The owner asked to *"increase the interval … by 2000ms"* from the current value, which is 5000,
+  so 7000. Held for confirmation because (a) *"when no listener is active"* reads either as *when to apply it* or as
+  *a separate interval only while idle* (#35, not in U12), and (b) 7 s is outside the poll intervals the classifier's
+  property tests generate (1, 3, 5 s, per the 2026-10-30 entry), and skip confirmation's 3 s grace would leave more
+  skips `unconfirmed` (~57% at 7 s, inferred the same way as the ~40% at 5 s, not measured). Nothing on the share was
+  changed.

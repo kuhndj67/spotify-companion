@@ -144,10 +144,17 @@ Each step lists what it builds, its tests, and the design it implements. Paths a
   `'playing' in snapshot`). Left for later steps (no effect yet: nothing publishes a paused snapshot before Step 11):
   `pollOutcomeOf` would count a paused tick as an `idle` poll (Step 11); the Spotify indicator (Step 14). Kept as
   before: a track snapshot without an id (an ad) ends the play, as Spotify answered.
-- [ ] **Step 9 — Migration 9 and the gap recorder** (LC-105, LC-106): `observation_gap`; repository methods;
+- [x] **Step 9 — Migration 9 and the gap recorder** (LC-105, LC-106): `observation_gap`; repository methods;
   `ObservationGapRecorder` (open, extend causes, close; close-at-start with `end_inferred`; a failed write counted in
   `recording_gap`). Tests: **PBT-110**; migration test (8 → 9 on a fixture; an 8-only reader still opens it, as
   measured); the backup verifier accepts a v9 database. *BR-108.1–108.4.*
+  ✅ 2026-12-18: `test/observationGap.test.ts`, 11 tests; 5 mutations each caught (plus one harmless change as a
+  control, which passes). The decisions are a pure step function (`src/history/observationGap.ts`, PBT-110); the
+  recorder applies them. The database itself refuses a second open row (a partial unique index) and an end before
+  the start (a CHECK), both probed. The backup verifier's tests build the latest schema, so they now cover v9.
+  Two older test files assumed 8 was the latest schema (`migration008`, `prepareHistory`): migration 8's own tests
+  now pin `upTo(8)`, the others derive the latest version; no assertion weakened. U12's PBT table joined
+  `propertyObligations` (all ten referenced).
 - [ ] **Step 10 — Export** (LC-108 part): `coverage.observationGaps` (JSON) and comment lines (CSV) for gaps that
   overlap the exported range. Tests: a gap inside, overlapping and outside the range. *BR-108.5.*
 

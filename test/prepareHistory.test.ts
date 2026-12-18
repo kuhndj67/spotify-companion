@@ -11,6 +11,10 @@ import { afterEach, describe, it } from 'node:test';
 
 import type { KeepResult } from '../src/backup/KeptBackupStore.js';
 import { MIGRATIONS, migrate } from '../src/history/migrations.js';
+
+/** U12 added migration 9: "the latest" is derived, never written as a number (2026-12-18). */
+const LATEST = Math.max(...MIGRATIONS.map((m) => m.version));
+const AFTER_7 = MIGRATIONS.map((m) => m.version).filter((v) => v > 7).sort((a, b) => a - b);
 import { BeforeChangeBackupFailed, prepareHistory } from '../src/history/prepareHistory.js';
 import { SqliteHistoryRepository } from '../src/history/SqliteHistoryRepository.js';
 
@@ -52,12 +56,12 @@ describe('prepareHistory', () => {
       prepareHistory(repo, '1.0.0-beta.9', async () => ({ ok: false, reason: 'not enough disk space', spaceShort: { freeBytes: 1048576, neededBytes: 209715200 } })),
       (e: unknown) => {
         assert.ok(e instanceof BeforeChangeBackupFailed);
-        assert.match((e as Error).message, /migration 7→8 · first run with version tracking.*not enough disk space \(1 MB free, 200 MB needed\)\. Your database was not changed/);
+        assert.match((e as Error).message, new RegExp(`migration 7→${LATEST} · first run with version tracking.*not enough disk space \\(1 MB free, 200 MB needed\\)\\. Your database was not changed`));
         return true;
       },
     );
     assert.equal(repo.schemaVersion, 7);
-    assert.deepEqual(repo.pendingMigrations, [8]);
+    assert.deepEqual(repo.pendingMigrations, AFTER_7);
     repo.database.exec('PRAGMA wal_checkpoint(TRUNCATE)');
     assert.deepEqual(readFileSync(path), before, 'not one byte changed');
   });
@@ -70,9 +74,9 @@ describe('prepareHistory', () => {
       reasons.push(reason);
       return kept;
     });
-    assert.deepEqual(reasons, ['migration 7→8 · first run with version tracking']);
+    assert.deepEqual(reasons, [`migration 7→${LATEST} · first run with version tracking`]);
     assert.equal(out.backedUp, reasons[0]);
-    assert.equal(repo.schemaVersion, 8);
+    assert.equal(repo.schemaVersion, LATEST);
     assert.equal(repo.lastAppVersion(), '1.0.0-beta.9');
   });
 
@@ -84,7 +88,7 @@ describe('prepareHistory', () => {
     let calls = 0;
     await prepareHistory(repo, '1.0.0-beta.9', async () => (calls++, { ok: false, reason: 'the backup did not verify (incomplete)' }));
     assert.equal(calls, 0, 'no backup is attempted for an empty database');
-    assert.equal(repo.schemaVersion, 8);
+    assert.equal(repo.schemaVersion, LATEST);
     assert.equal(repo.lastAppVersion(), '1.0.0-beta.9');
   });
 

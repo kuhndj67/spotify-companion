@@ -701,6 +701,34 @@ export const MIGRATIONS: readonly Migration[] = [
       `);
     },
   },
+  {
+    version: 9,
+    description: 'U12 Spotify request budget: observation_gap (when the app was not watching)',
+    up(db) {
+      db.exec(`
+        -- U12 (BR-108). One row per continuous interval in which the app was NOT observing playback: the Spotify
+        -- connection paused or waiting out Spotify's own wait, or polls failing for longer than 15 s. Without it a
+        -- gap in the history reads as "nothing was played", which is the one reading it must never have.
+        -- Additive only (BR-37.4): an older image ignores the table (measured: schema-8 code opens a v9 database
+        -- and applies nothing, 2026-12-17).
+        CREATE TABLE observation_gap (
+          id              INTEGER PRIMARY KEY,
+          started_at      TEXT    NOT NULL,                 -- the last observation before it, UTC ISO-8601
+          ended_at        TEXT,                             -- null while open
+          end_inferred    INTEGER NOT NULL DEFAULT 0 CHECK (end_inferred IN (0, 1)),
+                                                            -- 1: still open at the next start (an ungraceful stop)
+          causes          TEXT    NOT NULL,                 -- comma-separated, first seen first:
+                                                            -- errors, paused, spotify-wait, unreadable-state
+          spotify_reason  TEXT,
+          spotify_until   TEXT,
+          CHECK (ended_at IS NULL OR ended_at >= started_at)
+        );
+        -- At most one open row at a time (BR-108.1), enforced by the database, not only by the recorder.
+        CREATE UNIQUE INDEX idx_observation_gap_one_open ON observation_gap ((1)) WHERE ended_at IS NULL;
+        CREATE INDEX idx_observation_gap_started ON observation_gap (started_at);
+      `);
+    },
+  },
 ];
 
 /**

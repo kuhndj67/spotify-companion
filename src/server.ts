@@ -54,6 +54,7 @@ import type { AutomationIndicatorState } from './ui/statusBar.js';
 import { SqliteHistoryRepository } from './history/SqliteHistoryRepository.js';
 import { PlayObserver } from './history/PlayObserver.js';
 import { feedObserver } from './history/observerInput.js';
+import { ObservationGapRecorder } from './history/ObservationGapRecorder.js';
 import { RecentlyPlayedBackfill } from './history/RecentlyPlayedBackfill.js';
 import { ExportService } from './export/ExportService.js';
 import { BackupScheduler } from './backup/BackupScheduler.js';
@@ -156,6 +157,8 @@ const nowPlaying = new NowPlayingService(spotify, enrichment);
 
 let repository: SqliteHistoryRepository | null = null;
 let observer: PlayObserver | null = null;
+/** U12 (BR-108): when the app was not watching. Exists exactly when `observer` does. */
+let gapRecorder: ObservationGapRecorder | null = null;
 let exportService: ExportService | null = null;
 let backupScheduler: BackupScheduler | null = null;
 let historyStartupError: string | null = null;
@@ -266,6 +269,10 @@ if (historyAllowed) {
     // Probe rather than assume: bind-mount permission problems otherwise surface at the first
     // play boundary, minutes after startup, behind a healthy-looking UI.
     repository.verifyWritable();
+
+    // U12 (BR-108.3): a gap left open by a stop that never closed it is closed at this start, before the first tick.
+    gapRecorder = new ObservationGapRecorder(repository);
+    gapRecorder.start(Date.now());
 
     observer = new PlayObserver(
       repository,
@@ -1659,7 +1666,9 @@ function toEvaluationSample(snapshot: Snapshot) {
 if (observer) {
   nowPlaying.on('tick', (snapshot: Snapshot) => {
     try {
-      feedObserver(observer!, snapshot, Date.now(), (trackId) => playbackContext.get(trackId));
+      const atMs = Date.now();
+      feedObserver(observer!, snapshot, atMs, (trackId) => playbackContext.get(trackId));
+      gapRecorder?.tick(snapshot, atMs);
     } catch (error) {
       // Recording must never interfere with the display.
       console.error('[history] observe failed:', error);
@@ -1810,6 +1819,7 @@ function closeHistory(): void {
 
   try {
     observer?.flush();
+    gapRecorder?.shutdown(Date.now());
     repository?.close();
   } catch (error) {
     console.error('[history] shutdown flush failed:', error);

@@ -43,6 +43,12 @@ export type ReasonReadResult =
   | { readonly status: number; readonly retryAfter: string | null; readonly body: string }
   | { readonly error: string };
 
+/** What a door holds of the gate (P-102): ask before sending, report a refusal. Nothing else about the connection. */
+export interface DoorGate {
+  admit(door: Door, purpose: Purpose): void;
+  reportRefusal(response: { readonly status: number; readonly retryAfter: string | null; readonly body: string | null }): void;
+}
+
 export interface GateStore {
   load(): ConnectionLoad;
   save(state: ConnectionState): AtomicWriteOutcome;
@@ -59,7 +65,7 @@ export type ResumeResult =
 
 interface DenialCount { pending: number; total: number; lastLogMs: number }
 
-export class SpotifyGate {
+export class SpotifyGate implements DoorGate {
   readonly #store: GateStore;
   readonly #now: () => number;
   readonly #log: (line: string) => void;

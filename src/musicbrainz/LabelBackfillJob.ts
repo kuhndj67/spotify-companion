@@ -128,7 +128,7 @@ export class LabelBackfillJob {
 
     for (const [trackId] of byTrack) {
       try {
-        const track = await this.#api.get<{ external_ids?: { isrc?: string } }>(`/tracks/${trackId}`);
+        const track = await this.#api.get<{ external_ids?: { isrc?: string } }>(`/tracks/${trackId}`, 'label-isrc');
         if (track?.external_ids?.isrc) report.isrcsRecovered += 1;
       } catch {
         report.errors += 1;

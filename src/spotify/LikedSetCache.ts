@@ -119,7 +119,7 @@ export class LikedSetCache {
     try {
       const limit = 50;
       for (let offset = 0; ; offset += limit) {
-        const page = await this.#api.get<SavedTracksPage>('/me/tracks', {
+        const page = await this.#api.get<SavedTracksPage>('/me/tracks', 'liked-set', {
           limit: String(limit),
           offset: String(offset),
         });
@@ -220,7 +220,7 @@ export class LikedSetCache {
     this.#pending.delete(check);
 
     try {
-      const page = await this.#api.get<SavedTracksPage>('/me/tracks', {
+      const page = await this.#api.get<SavedTracksPage>('/me/tracks', 'liked-set', {
         limit: '50',
         offset: '0',
       });

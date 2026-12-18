@@ -9,6 +9,8 @@ import { config, CONTAINER_SECRETS_DIR } from './config.js';
 import { SpotifyMcpClient } from './mcp/spotifyMcpClient.js';
 import { hostConnectorMessage } from './mcp/hostConnector.js';
 import { SpotifyWebApiClient } from './spotify/webApiClient.js';
+import { SpotifyGate } from './spotify/SpotifyGate.js';
+import { CONNECTION_STATE_FILE, ConnectionStateStore } from './spotify/ConnectionStateStore.js';
 import { EnrichmentService } from './spotify/enrichment.js';
 import { NowPlayingService, type Snapshot } from './nowPlayingService.js';
 import { runDiagnostics, type U11DiagnosticsInput } from './diagnostics.js';
@@ -115,7 +117,30 @@ const connectorUtils = join(config.mcpServerCwd, 'src', 'utils.ts');
 const hostConnectorText = hostConnectorMessage(config.inContainer, existsSync(connectorUtils) ? readFileSync(connectorUtils, 'utf8') : null);
 if (hostConnectorText !== null) console.error(`[connector] ${hostConnectorText}`);
 const spotify = new SpotifyMcpClient({ blockedBecause: () => credentialsDirectoryText ?? hostConnectorText });
-const webApi = new SpotifyWebApiClient();
+
+/**
+ * ⚠️ On its own mount, NOT in `config/` (Infrastructure Q1 = C).
+ *
+ * `:rw` on `config/` would grant this app permission to overwrite the user's hand-authored
+ * `rules.json` — a permission no U5 code would use, and one BR-20.8 would not protect, since it
+ * reloads on a *parse failure* and a file truncated to valid-but-empty JSON parses fine.
+ *
+ * ⚠️ `data/` was rejected because of RESTORE: once W-5's full-inventory backup exists, restoring a
+ * week-old backup would restore the week-old latch and **silently re-arm automation**.
+ */
+const AUTOMATION_STATE_PATH =
+  process.env['AUTOMATION_STATE_PATH'] ?? '/state/automation-state.json';
+
+/**
+ * U12 (LC-98, P-108): the one gate in front of every request to Spotify. Constructed HERE, before any client that can
+ * send, because constructing it reads `state/spotify-connection.json`: nothing can reach Spotify before a saved pause
+ * or wait is in force (BR-105.2). An unreadable file starts closed (BR-105.3).
+ */
+const spotifyGate = new SpotifyGate(
+  new ConnectionStateStore(join(dirname(AUTOMATION_STATE_PATH), CONNECTION_STATE_FILE)),
+);
+const webApi = new SpotifyWebApiClient(spotifyGate);
+spotifyGate.setReasonReader(() => webApi.readRefusal());
 const enrichment = new EnrichmentService(webApi);
 const nowPlaying = new NowPlayingService(spotify, enrichment);
 
@@ -684,19 +709,6 @@ const ENRICHMENT_WAIT_MS = Number(process.env['ENRICHMENT_WAIT_MS'] ?? 10_000);
  * **inert** for the dry-run review.
  */
 const SKIP_EXECUTOR_ENABLED = process.env['SKIP_EXECUTOR_ENABLED'] === 'true';
-
-/**
- * ⚠️ On its own mount, NOT in `config/` (Infrastructure Q1 = C).
- *
- * `:rw` on `config/` would grant this app permission to overwrite the user's hand-authored
- * `rules.json` — a permission no U5 code would use, and one BR-20.8 would not protect, since it
- * reloads on a *parse failure* and a file truncated to valid-but-empty JSON parses fine.
- *
- * ⚠️ `data/` was rejected because of RESTORE: once W-5's full-inventory backup exists, restoring a
- * week-old backup would restore the week-old latch and **silently re-arm automation**.
- */
-const AUTOMATION_STATE_PATH =
-  process.env['AUTOMATION_STATE_PATH'] ?? '/state/automation-state.json';
 
 const liveFacts = new LiveFactSource(labelEnrichment !== null);
 

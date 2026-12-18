@@ -81,7 +81,7 @@ export class RecentlyPlayedBackfill {
 
     let response: RecentlyPlayedResponse | null;
     try {
-      response = await this.#api.get<RecentlyPlayedResponse>('/me/player/recently-played', {
+      response = await this.#api.get<RecentlyPlayedResponse>('/me/player/recently-played', 'catch-up', {
         limit: String(limit),
       });
     } catch (error) {

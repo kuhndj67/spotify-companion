@@ -408,7 +408,7 @@ export async function runDiagnostics(
   // --- Auth --------------------------------------------------------------
   steps.push(
     await step('Spotify auth (token refresh)', async () => {
-      const token = await api.getAccessToken();
+      const token = await api.getAccessToken('diagnostics');
       return `Access token acquired (${token.slice(0, 6)}…)`;
     }),
   );
@@ -416,7 +416,7 @@ export async function runDiagnostics(
   // --- Basic query -------------------------------------------------------
   steps.push(
     await step('Web API query (GET /me)', async () => {
-      const me = await api.get<{ display_name?: string; id: string }>('/me');
+      const me = await api.get<{ display_name?: string; id: string }>('/me', 'diagnostics');
       if (!me) throw new Error('Empty response from /me');
       return `Authenticated as ${me.display_name ?? me.id}`;
     }),
@@ -460,7 +460,7 @@ export async function runDiagnostics(
         name: string;
         album: { release_date: string; images?: { url: string; width: number | null }[] };
         artists: { id: string; name: string }[];
-      }>(`/tracks/${trackId}`);
+      }>(`/tracks/${trackId}`, 'diagnostics');
       if (!track) throw new Error('Track not found');
       artistId = track.artists?.[0]?.id ?? null;
       const art = track.album?.images?.length

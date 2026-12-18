@@ -100,9 +100,16 @@ Each step lists what it builds, its tests, and the design it implements. Paths a
 
 ### Part B — The three doors and the structural guard
 
-- [ ] **Step 4 — Door 2** (LC-100): `SpotifyWebApiClient` asks the gate in `get` and the token refresh (P-103);
+- [x] **Step 4 — Door 2** (LC-100): `SpotifyWebApiClient` asks the gate in `get` and the token refresh (P-103);
   a `429` reports to the gate with `Retry-After` and the body; the reason read as purpose `read-reason`. Guard test:
   an injected `fetch` records **zero** calls when denied; removing the check makes it fail. *BR-100.2, 103.2.*
+  ✅ 2026-12-18: 6 door tests in `test/webApiClient.test.ts`; 4 of 5 mutations caught (the fifth only changes the
+  log label of `get`'s token refresh: equivalent). `get(path, purpose, params?)`: the purpose is required at all 10
+  call sites; the refresh asks as the purpose of the request that needs it, so the reason read (`readRefusal`) can
+  refresh a token that expired during a long wait. The gate is constructed in `server.ts` before any client (P-108).
+  ⚠️ **Trap found**: two test fakes with the old `get(path, params)` shape still type-checked (method parameters are
+  compared bivariantly) and read the purpose as their params; one looped for ever and hung `npm run verify`. Fixed;
+  for CONTRIBUTING at Step 15.
 - [ ] **Step 5 — Door 3** (LC-101): `SpotifyPlayerClient` asks the gate before its `POST`; denial → `refused /
   spotify-paused` (new `RefusalReason`); `429` reports to the gate; still never retried. Guard test as Step 4.
   *BR-100.4, BR-43.5.*

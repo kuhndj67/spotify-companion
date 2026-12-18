@@ -5,8 +5,8 @@
 ## ▶ Current state (2026-12-18) — Code Generation, on branch `u12-code-generation` (from `main` after PR #36)
 
 Plan: [`plans/u12-code-generation-plan.md`](../plans/u12-code-generation-plan.md), 16 steps, approved. **Steps 1–3 done**
-(Part A: `src/spotify/connection.ts`, `ConnectionStateStore.ts`, `SpotifyGate.ts`; PBT-101…106, 108). **Next: Step 4**,
-door 2 (`SpotifyWebApiClient`).
+(Part A: `src/spotify/connection.ts`, `ConnectionStateStore.ts`, `SpotifyGate.ts`; PBT-101…106, 108). Step 4 done (door 2,
+`SpotifyWebApiClient`; the gate is built in `server.ts`). **Next: Step 5**, door 3 (`SpotifyPlayerClient`).
 
 Machine 2 (2026-12-18, through the deploy task): recreated by the owner's request, running and healthy on
 `1.0.0-beta.10` with `POLL_INTERVAL_MS=7000`.

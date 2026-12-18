@@ -45,7 +45,7 @@ const ABSENT: PlaybackContext = { contextType: null, contextUri: null };
 
 /** Just enough of the Web API client to ask one question. */
 export interface ContextSource {
-  get<T>(path: string): Promise<T | null>;
+  get<T>(path: string, purpose: 'context'): Promise<T | null>;
 }
 
 interface CurrentlyPlayingResponse {
@@ -90,7 +90,7 @@ export class PlaybackContextCache {
 
     this.#inFlight = (async () => {
       try {
-        const body = await this.#api.get<CurrentlyPlayingResponse>('/me/player/currently-playing');
+        const body = await this.#api.get<CurrentlyPlayingResponse>('/me/player/currently-playing', 'context');
         this.#onRequest?.('ok');
         // ⚠️ A 204 (nothing playing) arrives as `null` from the client, and so does a 404. Both mean
         // *no context*, which is `null` rather than an error — the listener simply is not playing.

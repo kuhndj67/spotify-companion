@@ -17,6 +17,7 @@
  */
 
 import type { GapCause, GapRow } from './observationGap.js';
+import type { ObservationGapRecord } from './types.js';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -186,17 +187,6 @@ function toLabelFields(row: Record<string, unknown>): LabelFields {
     likedTransition: (row.liked_transition ?? null) as string | null,
     artistGenres: parseGenres(row.artist_genres),
   };
-}
-
-/** One `observation_gap` row as read back (U12, BR-108.5). */
-export interface ObservationGapRecord {
-  readonly id: number;
-  readonly startedAt: string;
-  readonly endedAt: string | null;
-  readonly endInferred: boolean;
-  readonly causes: readonly GapCause[];
-  readonly spotifyReason: string | null;
-  readonly spotifyUntil: string | null;
 }
 
 export class SqliteHistoryRepository implements HistoryRepository, LabelRepository {

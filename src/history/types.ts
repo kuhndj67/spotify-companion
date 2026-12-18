@@ -321,6 +321,22 @@ export interface HistoryFilter {
  * assumption they have to make. R2's missing-data bias is correlated with the variable being
  * measured, so its size has to be visible.
  */
+/**
+ * One `observation_gap` row as read back (U12, BR-108): an interval in which the app was NOT observing playback.
+ * Exported beside the coverage counts so a gap in the plays is never read as "nothing was played" (BR-108.5).
+ */
+export interface ObservationGapRecord {
+  readonly id: number;
+  readonly startedAt: string;
+  /** null while the gap is still open. */
+  readonly endedAt: string | null;
+  /** The end is the next start, after a stop that never closed it: when the app stopped is not known. */
+  readonly endInferred: boolean;
+  readonly causes: readonly ('errors' | 'paused' | 'spotify-wait' | 'unreadable-state')[];
+  readonly spotifyReason: string | null;
+  readonly spotifyUntil: string | null;
+}
+
 export interface CoverageStats {
   totalPlays: number;
   byOutcome: Record<PlayOutcome, number>;

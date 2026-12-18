@@ -155,8 +155,16 @@ Each step lists what it builds, its tests, and the design it implements. Paths a
   Two older test files assumed 8 was the latest schema (`migration008`, `prepareHistory`): migration 8's own tests
   now pin `upTo(8)`, the others derive the latest version; no assertion weakened. U12's PBT table joined
   `propertyObligations` (all ten referenced).
-- [ ] **Step 10 — Export** (LC-108 part): `coverage.observationGaps` (JSON) and comment lines (CSV) for gaps that
+- [x] **Step 10 — Export** (LC-108 part): `coverage.observationGaps` (JSON) and comment lines (CSV) for gaps that
   overlap the exported range. Tests: a gap inside, overlapping and outside the range. *BR-108.5.*
+  Done 2026-12-18: `observationGaps(from, to)` joined the `HistoryRepository` interface (the record type moved to
+  `history/types.ts`); `serialisers.ts` gained `observationGapsAsCsvComments` (`# observation_gaps: N`, then one
+  `# observation_gap: <start> to <end|ongoing> causes=a+b [end_inferred=true] [spotify_until=…] [spotify_reason="…"]`
+  line per gap, control characters → spaces) and `observationGapsAsJson`; both are read before the first byte.
+  `test/observationGapExport.test.ts` (5): before, overlapping the start, inside, open; unfiltered; none; a reason
+  with CR/LF cannot end a comment line. Four mutations caught (range ignored, reason unsanitised, JSON field dropped,
+  the SQL overlap test on the wrong column). `observationGap.ts` stays off the purity list: it imports a constant
+  from the impure `PlayObserver.ts`.
 
 ### Part D — Wiring
 

@@ -186,6 +186,7 @@ describe('degraded operation (BR-3.8, BR-3.9)', () => {
       recordGap: () => {
         gaps++;
       },
+      observationGaps: () => [],
       trackPlayStats: () => {
         throw new Error('unused');
       },

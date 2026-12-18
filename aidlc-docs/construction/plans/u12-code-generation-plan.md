@@ -121,8 +121,12 @@ Each step lists what it builds, its tests, and the design it implements. Paths a
   ✅ 2026-12-18: `test/spotifyMcpClientGate.test.ts`, 5 tests, through a test-only `connect` seam (a fake connector
   in place of the child process); 3 mutations each caught, one only after bounding a wait that hung instead of
   failing. A denial keeps the connector running (it sent nothing); the gate is a required option.
-- [ ] **Step 7 — Structural guard** (LC-109): `test/spotifyGateStructure.test.ts`: `api.spotify.com` /
+- [x] **Step 7 — Structural guard** (LC-109): `test/spotifyGateStructure.test.ts`: `api.spotify.com` /
   `accounts.spotify.com` in code only in the two door files; positive control with a planted string. *BR-100.3.*
+  ✅ 2026-12-18: `test/spotifyGateStructure.test.ts`, 4 tests. Added a second scan: in the three doors every
+  `fetch(` / `callTool(` has `admit(` within the two code lines before it (P-103, structurally). Positive controls:
+  planted strings, and removing the player's real `admit` line fails it. Not caught (stated in the file): a host built
+  from pieces.
 
 ### Part C — What the history sees
 

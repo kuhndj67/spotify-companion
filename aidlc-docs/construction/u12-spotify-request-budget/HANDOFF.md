@@ -5,8 +5,9 @@
 ## ▶ Current state (2026-12-18) — Code Generation, on branch `u12-code-generation` (from `main` after PR #36)
 
 Plan: [`plans/u12-code-generation-plan.md`](../plans/u12-code-generation-plan.md), 16 steps, approved. **Steps 1–3 done**
-(Part A: `src/spotify/connection.ts`, `ConnectionStateStore.ts`, `SpotifyGate.ts`; PBT-101…106, 108). Steps 4–6 done (all three
-doors ask the gate; it is built in `server.ts`). **Next: Step 7**, the structural guard.
+(Part A: `src/spotify/connection.ts`, `ConnectionStateStore.ts`, `SpotifyGate.ts`; PBT-101…106, 108). Steps 4–7 done (Part B:
+all three doors ask the gate, built in `server.ts`; the structural guard). **Next: Step 8**, observer input and
+close reasons: its BR-107.2 test must be seen FAILING on today's code first.
 
 Machine 2 (2026-12-18, through the deploy task): recreated by the owner's request, running and healthy on
 `1.0.0-beta.10` with `POLL_INTERVAL_MS=7000`.

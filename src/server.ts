@@ -794,8 +794,9 @@ if (repository !== null) {
 
     if (SKIP_EXECUTOR_ENABLED) {
       const player = new SpotifyPlayerClient(
-        () => webApi.getAccessToken(),
+        () => webApi.getAccessToken('skip'),
         () => webApi.invalidateAccessToken(),
+        spotifyGate,
       );
 
       const drain = new SkipDrain({

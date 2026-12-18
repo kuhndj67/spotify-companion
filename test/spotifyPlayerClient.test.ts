@@ -21,11 +21,18 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { SpotifyPlayerClient } from '../src/playback/spotifyPlayerClient.js';
+import { SpotifyGate, SpotifyPausedError, type DoorGate } from '../src/spotify/SpotifyGate.js';
+import { RUNNING_STATE } from '../src/spotify/connection.js';
+
+/** U12: admits everything and records refusals, for the tests that predate the gate. */
+const refusals: { status: number; retryAfter: string | null; body: string | null }[] = [];
+const OPEN_GATE: DoorGate = { admit: () => {}, reportRefusal: (r) => { refusals.push(r); } };
 import type { PlayerClient } from '../src/playback/spotifyPlayerClient.js';
 
 function clientWith(
   responder: (url: string, init: RequestInit | undefined, call: number) => Response | Promise<Response>,
   onInvalidate: () => void = () => {},
+  gate: DoorGate = OPEN_GATE,
 ): { client: SpotifyPlayerClient; calls: () => number; tokens: () => string[] } {
   let calls = 0;
   const tokens: string[] = [];
@@ -38,6 +45,7 @@ function clientWith(
       return t;
     },
     onInvalidate,
+    gate,
     (async (url: string | URL | Request, init?: RequestInit) => {
       calls += 1;
       return responder(String(url), init, calls);
@@ -197,5 +205,53 @@ describe('PBT-44 — transport outcomes, classified by "did it reach the device?
       const outcome = await client.skipToNext();
       assert.ok(['issued', 'refused', 'failed'].includes(outcome.kind));
     }
+  });
+});
+
+// ─── U12: door 3 (LC-101; BR-100.4, BR-43.5) ─────────────────────────────────────────────────────────────────────
+
+describe('door 3: the gate is asked immediately before the POST', () => {
+  it('🔴 a denying gate: zero requests, and the outcome is refused / spotify-paused (never failed, never retried)', async () => {
+    const deny: DoorGate = {
+      admit: (door, purpose) => { throw new SpotifyPausedError('waiting', door, purpose, 'QUOTA_EXCEEDED'); },
+      reportRefusal: () => assert.fail('nothing was sent'),
+    };
+    const { client, calls } = clientWith(() => assert.fail('nothing may be sent'), () => {}, deny);
+    const outcome = await client.skipToNext();
+    assert.equal(calls(), 0);
+    assert.equal(outcome.kind, 'refused');
+    assert.equal(outcome.kind === 'refused' && outcome.reason, 'spotify-paused');
+    assert.doesNotMatch(outcome.kind === 'refused' ? outcome.detail : '', /QUOTA|429|rate limit/i);
+  });
+
+  it('🔴 a denial raised by the token provider (door 2 behind it) is the same refusal, not a failure', async () => {
+    const client = new SpotifyPlayerClient(
+      async () => { throw new SpotifyPausedError('paused', 'web-api', 'skip', null); },
+      () => {},
+      OPEN_GATE,
+      (async () => assert.fail('nothing may be sent')) as unknown as typeof fetch,
+    );
+    const outcome = await client.skipToNext();
+    assert.equal(outcome.kind === 'refused' && outcome.reason, 'spotify-paused');
+  });
+
+  it('a 429 is reported to the gate (Spotify\'s wait starts) and the skip is still refused without waiting', async () => {
+    refusals.length = 0;
+    const body = '{"error":{"status":429,"reason":"QUOTA_EXCEEDED"}}';
+    const { client, calls } = clientWith(() => new Response(body, { status: 429, headers: { 'Retry-After': '5400' } }));
+    const outcome = await client.skipToNext();
+    assert.equal(calls(), 1, 'one request, no retry');
+    assert.equal(outcome.kind === 'refused' && outcome.reason, 'upstream-rate-limited');
+    assert.deepEqual(refusals, [{ status: 429, retryAfter: '5400', body }]);
+  });
+
+  it('with the real gate: a 429 closes it, and the next skip sends nothing', async () => {
+    const gate = new SpotifyGate({ load: () => ({ source: 'missing', state: RUNNING_STATE }), save: () => ({ ok: true }) }, { log: () => {} });
+    const { client, calls } = clientWith(() => new Response('{}', { status: 429, headers: { 'Retry-After': '60' } }), () => {}, gate);
+    await client.skipToNext();
+    assert.equal(gate.mode(), 'waiting');
+    const outcome = await client.skipToNext();
+    assert.equal(calls(), 1);
+    assert.equal(outcome.kind === 'refused' && outcome.reason, 'spotify-paused');
   });
 });

@@ -110,9 +110,12 @@ Each step lists what it builds, its tests, and the design it implements. Paths a
   ⚠️ **Trap found**: two test fakes with the old `get(path, params)` shape still type-checked (method parameters are
   compared bivariantly) and read the purpose as their params; one looped for ever and hung `npm run verify`. Fixed;
   for CONTRIBUTING at Step 15.
-- [ ] **Step 5 — Door 3** (LC-101): `SpotifyPlayerClient` asks the gate before its `POST`; denial → `refused /
+- [x] **Step 5 — Door 3** (LC-101): `SpotifyPlayerClient` asks the gate before its `POST`; denial → `refused /
   spotify-paused` (new `RefusalReason`); `429` reports to the gate; still never retried. Guard test as Step 4.
   *BR-100.4, BR-43.5.*
+  ✅ 2026-12-18: 4 door tests in `test/spotifyPlayerClient.test.ts`; 3 mutations each caught. A denial from the
+  token provider (door 2 behind it) is the same `spotify-paused` refusal, checked before the network-failure branch;
+  the skip's token is asked for as purpose `skip`.
 - [ ] **Step 6 — Door 1** (LC-102): `SpotifyMcpClient.#callToolText` asks the gate before `callTool`; a text refusal
   reports to the gate (triggers the read). Guard test with a fake client: zero `callTool` when denied. *BR-103.3.*
 - [ ] **Step 7 — Structural guard** (LC-109): `test/spotifyGateStructure.test.ts`: `api.spotify.com` /

@@ -172,7 +172,13 @@ export type RefusalReason =
    * waiting 30 s and then posting `next` is *"skip whatever is playing in 30 seconds"*, which is not
    * the action that was decided (P-30).
    */
-  | 'upstream-rate-limited';
+  | 'upstream-rate-limited'
+  /**
+   * ⚠️ **U12 (BR-100.4): the gate did not let it leave.** The connection was paused, waiting out Spotify's own wait,
+   * in its one trial, or unreadable: nothing was sent, so nothing happened. A refusal, never a failure, and (BR-43.5)
+   * never retried: by the time the gate opens, the track has changed.
+   */
+  | 'spotify-paused';
 
 /**
  * The persisted latches. ⚠️ **Two independent fields, never collapsed into one** (BR-35.5): the user

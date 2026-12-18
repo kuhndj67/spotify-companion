@@ -1,7 +1,7 @@
 # Infrastructure Design Plan — U12: Spotify Request Budget
 
 **Date**: 2026-12-17 · **Stage**: CONSTRUCTION — Infrastructure Design, Unit U12
-**Status**: plan OPEN. Q1 for the owner.
+**Status**: Q1 = **A** (owner, 2026-12-18). Deliverables written: `infrastructure-design/infrastructure-design.md` (**IN-U12-1…6**) and `deployment-architecture.md`; awaiting approval.
 **Workspace root**: `D:/Software/Spotify` · **Project type**: Brownfield
 **Inputs**: U12 FD (approved 2026-12-17) BR-100…111 · U12 NFR Design (approved 2026-12-17) P-102…111, LC-97…109,
 PBT-101…110 · U10 infrastructure (FR-76 before-change backup, the `:3011` verification install) · U11 (Machine 2 is
@@ -52,7 +52,7 @@ error-tick defect (FD, Q4).
 | **A** | ⭐ **Rehearse on `:3011` first, with Machine 2's data.** The owner takes **Settings → Create backup** on Machine 2 and copies the archive here. (1) The Q4 measurement runs read-only on a copy of it (the count goes to the owner before anything is changed). (2) `verify:up --candidate` runs the working tree; the archive is restored into `:3011` through its own *Restore backup*; observed: the before-change backup appears and itself restores, the schema is 9, play counts equal the archive's, and the NFR Q3 hand checks run there (pause → zero requests → restart → still paused → resume → one catch-up). (3) Then the release, and the owner moves Machine 2's `image:` line |
 | **B** | **Release directly**: U12's before-change backup protects the first start; the Q4 measurement on Machine 2 is skipped or done later |
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-18: *"rehearse on :3011 with a Machine 2 backup, write the infrastructure design"*). The rehearsal runs on **placeholder** credentials with `--poll-ms 5000` (IN-U12-4): real credentials would spend Machine 2's quota.
 
 ## 4. Decisions stated here, not asked
 
@@ -66,6 +66,6 @@ error-tick defect (FD, Q4).
 
 ## 5. Plan: after the answer
 
-- [ ] Collect Q1
-- [ ] `construction/u12-spotify-request-budget/infrastructure-design/infrastructure-design.md` (**IN-U12-1…**) and `deployment-architecture.md`
+- [x] Collect Q1
+- [x] `construction/u12-spotify-request-budget/infrastructure-design/infrastructure-design.md` (**IN-U12-1…**) and `deployment-architecture.md`
 - [ ] `HANDOFF.md`, `aidlc-state.md`, `audit.md` updated; completion message; owner approval

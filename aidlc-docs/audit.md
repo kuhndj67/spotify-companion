@@ -1230,3 +1230,13 @@ anonymous manifest HTTP 200).
   and `schema_version` row planted, today's schema-8 code ran `migrate()` → `{"from":9,"to":9,"applied":[]}` and read
   all 1,639 plays. A rollback to `beta.10` therefore runs, but ignores a pause and records no gaps; the release notes
   will say so.
+
+## 2026-12-18 — U12 Infrastructure Design written (Q1 = A)
+
+- **Owner**: *"rehearse on :3011 with a Machine 2 backup, write the infrastructure design"*.
+- **Written**: `infrastructure-design/infrastructure-design.md` (IN-U12-1…6) and `deployment-architecture.md`.
+- **Decided in writing, for review**: the rehearsal uses `verify:up`'s placeholder credentials with `--poll-ms 5000`,
+  not `--probe-credentials`. Read in `scripts/verify-install.mjs`: the default install gets a placeholder config and an
+  hourly poll; real credentials would poll on Machine 2's Spotify app registration and spend its quota; an hourly poll
+  would make "nothing sent while paused" trivially true. The denial counts (BR-111) make it an observation instead.
+- The Machine 2 archive is the owner's step, at Build & Test. Awaiting approval.

@@ -134,9 +134,10 @@ Each step lists what it builds, its tests, and the design it implements. Paths a
 
 - [ ] **Step 14 — Indicator, Status light, buttons** (LC-108 part): `spotifyIndicator` for `PauseView` (level,
   glyph, sentence), the Status source, `public/app.js` buttons in the detail with `aria-live`, `styles.css`. Tests in
-  `statusBar` for every row of `frontend-components.md` §1. **Checked by hand in light and dark** on a host run
-  (`npm start`, `data-dev/`, placeholder-free fakes not needed: the screen can be driven by pausing). *BR-110,
-  frontend §1–§4.*
+  `statusBar` for every row of `frontend-components.md` §1. **Checked by hand in light and dark** on the `:3011`
+  candidate (`npm run verify:up -- --candidate`, placeholder credentials), **not** a host run: `npm start` reads the
+  real `secrets/app` and would poll Machine 2's Spotify app registration. The screen is driven by pausing and
+  resuming; `verify:down` afterwards. *BR-110, frontend §1–§4.*
 - [ ] **Step 15 — Documents**: what `state/` holds (INSTALL-APP, INSTALL-SERVER, INSTALL-DEV, compose comments),
   CONTRIBUTING's lockout section (*pause instead of stopping the container*), README's feature list if it names
   controls; `requirements.md` FR-83…85 status. `test/docs.test.ts` green.

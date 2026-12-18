@@ -1321,3 +1321,23 @@ anonymous manifest HTTP 200).
   time; health reported; an agent changes the live deployment only when the owner asks) and IN-U11-8 amended (drop
   folder, a root task every minute with its script pasted into DSM, the reference in a root-only `@` folder, an
   unscheduled *accept compose* task, `npm run deploy:remote`). The first approved texts are kept in `<details>`.
+
+## 2026-12-18 — IN-U11-8 / BR-99 amendment approved; the deploy path built
+
+- **Owner**: *"approve the amendment and build the pipeline"*.
+- **Built** on `u11-deploy-path`: `scripts/machine2/deploy-task.sh` (the root task, pasted into DSM: `parse_request`,
+  the compose check, the six verbs, result and history files, a lock in the root-only folder, no symlink followed or
+  written through, a refused request never echoed), `scripts/machine2/accept-compose.sh` (unscheduled, run by the
+  owner), `scripts/remote-deploy.mjs` / `npm run deploy:remote` (`--plan` is smoke's safe mode), INSTALL-SERVER **N8**,
+  a CLAUDE.md command line.
+- **Tests**: `test/deployTask.test.ts`, 15, through `sh` with a recording fake `docker`: every accepted request form
+  and 27 refused ones; compose differences (an added root mount, a changed port binding, a removed line, an appended
+  `privileged`, another image, `latest`, poll values out of range or quoted); whole runs (status; refusal; deploy
+  rewriting only the image line in place and accepting the reference; tampered compose refused for start, recreate
+  and deploy with nothing started; recreate with `--force-recreate`; no reference; the lock; planted symlinks).
+  **Positive controls run**: the compose check disabled → 2 failures; the character check removed → 1 failure; the
+  awk equality always true → 2 failures; each restored byte-identical. `npm run verify` green (2,007 pass).
+- Changed while building: the drop folder is created over the share, not by the root task (a root-created folder may
+  not be writable over the share; DSM ACL inheritance unverified); the compose comparison uses `awk` only, since
+  `cmp` on DSM is unverified. **Not yet verified on Machine 2**: the whole task (first run), whether the `@` folder is
+  hidden from the share and survives a DSM update.

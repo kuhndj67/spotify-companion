@@ -404,3 +404,43 @@ the server records.
   hour while not serving), the container's health status (*unhealthy* while it is not serving), and **Diagnostics**:
   *Access* (the mode, the provider, the certificate's expiry, warning 30 days ahead), *WAL* (fails if the volume
   refused SQLite's WAL mode: then nothing is recorded) and *Table counts and rules hash*.
+
+---
+
+## N8 — Optional: start, stop and deploy from your PC (*For Synology deployment*)
+
+**Purpose**: rebuild, restart or update the server without opening DSM each time. A root task on the NAS reads one-line requests from a folder you can reach over the share, and does only this:
+`status`, `logs`, `stop`, `start`, `recreate` (a rebuild that applies `compose.yaml`) and `deploy <version>` (pull
+that published image, change only the `image:` line, start). Before `start`, `recreate` and `deploy` it refuses a
+`compose.yaml` that differs from a reference copy except its `image:` and `POLL_INTERVAL_MS:` lines, so a tampered file
+is never started. Answers land in `deploy/result`; one line per request in `deploy/history.log`.
+
+> **👤 YOU DO THIS**, once, in DSM:
+>
+> 1. Over the share, create an empty folder `deploy` inside the project folder (so it belongs to you, like the rest).
+> 2. Look at `compose.yaml` and make sure it is the file you want started.
+> 3. **Control Panel → Task Scheduler → Create → Scheduled Task → User-defined script**. *General*: name it
+>    *companion accept compose*, user **root**, **Enabled** unticked (it never runs on a schedule). *Task Settings*:
+>    paste the whole of [`scripts/machine2/accept-compose.sh`](../scripts/machine2/accept-compose.sh). Save, select it,
+>    **Run**. Run it again whenever you change `compose.yaml` yourself (other than the poll or image line).
+> 4. **Create** another the same way: *companion deploy*, user **root**, **Enabled** ticked, *Schedule* daily,
+>    **every minute**, *Task Settings*: paste the whole of
+>    [`scripts/machine2/deploy-task.sh`](../scripts/machine2/deploy-task.sh).
+>
+> ⚠️ **Paste the scripts into the tasks; never save them on a share and point a task at the file.** A root task that
+> runs a file other machines can write gives root on the NAS to anything that can write that file.
+
+**Commands**: on your PC, set `DEPLOY_DROP_DIR` to the `deploy` folder as you see it over the share (for example
+`U:/companion-server/deploy`), then:
+
+```bash
+npm run deploy:remote -- status
+```
+
+**Expected** within about a minute: lines starting `id=pc-…`, `verb=status`, `exit=0`, and the container's `state`,
+`health`, `image` and `poll_ms`. **If it differs**: no answer after five minutes → the *companion deploy* task is not
+enabled or not running every minute (DSM shows its last run); `message=no reference copy` → run *companion accept
+compose* (step 3).
+
+⚠️ `stop`, `start`, `recreate` and `deploy` change your live server. An AI agent sends them **only when you ask**.
+To update the task itself, paste the new script into the task again.

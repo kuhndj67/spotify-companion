@@ -119,7 +119,7 @@ into `secrets/app/oidc-client-secret`; set `OIDC_ALLOWED_SUBJECT` to the owner's
 
 None of these is in a backup or export (BR-95.1): the backup carries the database only, as today.
 
-## IN-U11-8 — The deploy path (amended 2026-12-18: request file + DSM Task Scheduler; ⏳ awaiting the owner's approval)
+## IN-U11-8 — The deploy path (amended 2026-12-18: request file + DSM Task Scheduler; ✅ approved by the owner 2026-12-18)
 
 Owner's choice (2026-12-18), after the October design (SSH forced command) stayed unbuilt on an unverified premise
 (non-administrator SSH on DSM). Rules: BR-99 as amended.

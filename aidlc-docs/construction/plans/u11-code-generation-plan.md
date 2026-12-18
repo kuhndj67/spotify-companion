@@ -229,15 +229,15 @@ sign-out, and the live connection closing at expiry (Step 11).
 
 ## Part C — after the first deployment by hand (FD plan Q8; Infrastructure plan Q9 = A)
 
-### Step 17 — The deploy path *(IN-U11-8 and BR-99 as amended 2026-12-18; ⏳ the amendment awaits approval)*
+### Step 17 — The deploy path *(IN-U11-8 and BR-99 as amended 2026-12-18; ✅ amendment approved by the owner 2026-12-18)*
 - [x] **Probe, with the owner** (2026-12-18): a read-only root task in Task Scheduler (results in IN-U11-8). Task
       Scheduler repeats every minute.
-- [ ] `scripts/machine2/deploy-task.sh`: the task script (`parse_request`, the compose check, the verbs, the result
+- [x] `scripts/machine2/deploy-task.sh`: the task script (`parse_request`, the compose check, the verbs, the result
       and history files, the lock), with a header saying it is **pasted** into DSM, never stored on the share; and
       `scripts/machine2/accept-compose.sh`. Suite tests of each accepted and refused request and of planted compose
       differences (positive controls).
-- [ ] `scripts/remote-deploy.mjs` and `npm run deploy:remote` (BR-99, IN-U11-8 helper), covered by `smoke`.
-- [ ] `docs/INSTALL-SERVER.md`: an optional *Deploy from your PC* section, *For Synology deployment* steps for the two
+- [x] `scripts/remote-deploy.mjs` and `npm run deploy:remote` (BR-99, IN-U11-8 helper), covered by `smoke`.
+- [x] `docs/INSTALL-SERVER.md`: an optional *Deploy from your PC* section, *For Synology deployment* steps for the two
       tasks and the reference folder.
 - [ ] The owner creates the two tasks and the reference folder; verified: the `@` folder is not visible over the share;
       `status` and `logs` answer; `recreate` applies the 7 s poll (checked with a read-only `status`).

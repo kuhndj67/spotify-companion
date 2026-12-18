@@ -182,7 +182,7 @@ wrong-audience, wrong-account or unsigned token or session), or the rule is a be
 - **98.3 Order**: taken immediately after *Restore backup* on the server and **before** its Spotify credentials are
   pasted (BLM §8). Diagnostics shows the counts and hash if it does not already.
 
-## BR-99 — The deploy request (amended 2026-12-18; ⏳ awaiting the owner's approval)
+## BR-99 — The deploy request (amended 2026-12-18; ✅ approved by the owner 2026-12-18)
 
 *Amended after the owner chose a request file executed by a DSM root task (2026-12-18), replacing the SSH forced
 command. The rule as first approved is kept at the end of this section.*

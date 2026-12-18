@@ -108,6 +108,8 @@ const ENTRY_POINTS = [
   { file: 'verify-install.mjs', args: ['--plan'] },
   // U8: prints the committed ruleset; no network. The default mode reads GitHub, and --apply WRITES it.
   { file: 'protect.mjs', args: ['--plan'] },
+  // U11 Step 17: --plan prints the request line and writes nothing; without it, it writes to the server's drop folder.
+  { file: 'remote-deploy.mjs', args: ['status', '--plan'] },
   // U8: --plan reads git tags and `docker image ls` and decides; verify is not run and nothing is built or tagged.
   // With no Docker it refuses (exit 2), which is still a load.
   { file: 'release.mjs', args: ['--plan'], tsx: true },

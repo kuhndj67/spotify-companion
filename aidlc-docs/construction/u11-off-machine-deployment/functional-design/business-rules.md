@@ -182,10 +182,45 @@ wrong-audience, wrong-account or unsigned token or session), or the rule is a be
 - **98.3 Order**: taken immediately after *Restore backup* on the server and **before** its Spotify credentials are
   pasted (BLM §8). Diagnostics shows the counts and hash if it does not already.
 
-## BR-99 — The deploy script's arguments (Q8 = B, later)
+## BR-99 — The deploy request (amended 2026-12-18; ⏳ awaiting the owner's approval)
+
+*Amended after the owner chose a request file executed by a DSM root task (2026-12-18), replacing the SSH forced
+command. The rule as first approved is kept at the end of this section.*
+
+- **99.1 One request, one line.** The task reads `deploy/request` (ASCII, at most 200 bytes, one line) and accepts
+  exactly: `<id> status`, `<id> logs`, `<id> stop`, `<id> start`, `<id> recreate`, `<id> deploy <version>`. `<id>`
+  matches `^[0-9A-Za-z-]{1,40}$`; `<version>` matches `^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$` (the image tag form,
+  e.g. `1.0.0-beta.11`). Anything else is refused with exit code 2 and a usage line, **before anything runs**; no
+  argument reaches a shell unquoted. ⚙️ `parse_request` (POSIX `sh`). 🔴 each refused form.
+- **99.2 Only this image, only a published tag.** `deploy` pulls exactly
+  `ghcr.io/kuhndj67/spotify-companion:<version>` and fails if the pull fails; it never builds and never uses
+  `latest`. Rolling back is `deploy` with an older version.
+- **99.3 The compose file is checked before every `start`, `recreate` and `deploy`.** `compose.yaml` must equal the
+  root-owned reference copy **except** the `image:` line (which must name this image at a version matching 99.1) and
+  the `POLL_INTERVAL_MS:` line (an integer from 1000 to 60000). Any other difference → refused, naming the first
+  differing line; nothing is started. 🔴 a planted extra mount, a changed port, a changed image repository.
+- **99.4 What it changes.** `deploy` rewrites only the `image:` line, **in place** (the file keeps its owner and ACL,
+  so the owner can still edit it over the share), then `up -d`. After a successful `start`, `recreate` or `deploy` the
+  reference is updated to the accepted file. The reference is otherwise changed **only by the owner** through a
+  separate, unscheduled task (*accept compose*) run by hand in DSM, never by a request.
+- **99.5 One at a time, always answered.** A request is renamed to `processing` before it is parsed (so it runs at
+  most once); a run that is still going (a slow pull) makes the next minute's run exit at once (`mkdir` lock).
+  Every request ends with `deploy/result` (written to a temporary name, then renamed) holding: the `<id>`, the verb,
+  the exit code, the container's state and health, the time, and for `logs` the last 200 lines; and one line in
+  `deploy/history.log`.
+- **99.6 Health is reported, not assumed.** After `start`, `recreate` or `deploy`, the task waits up to 180 s for the
+  container's health status and reports what it saw (`healthy`, `unhealthy`, `starting` at the limit), as
+  `npm run release` does.
+- **99.7 Using it is still the owner's call.** The pipeline removes the manual steps, not the go-ahead: an agent
+  writes a request that changes the live deployment (`stop`, `start`, `recreate`, `deploy`) only when the owner has
+  asked for that change (CLAUDE.md, *Releases … wait for the owner's go-ahead*). `status` and `logs` are read-only.
+
+<details><summary>BR-99 as first approved (2026-10-24), superseded</summary>
 
 - **99.1** The forced-command script accepts exactly: `deploy <version>`, `rollback <version>`, `status`, `logs`.
   `<version>` must match `^v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$` and nothing else; any other input is refused with a usage
   line and exit code 2, before anything runs. No argument reaches a shell unquoted. ⚙️ `parseDeployCommand(argv)`. 🔴
 - **99.2** The image it deploys is the published image at exactly that tag; it never builds and never pulls
   `latest`.
+</details>
+

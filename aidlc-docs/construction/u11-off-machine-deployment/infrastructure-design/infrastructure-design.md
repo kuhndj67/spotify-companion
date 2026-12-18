@@ -119,7 +119,38 @@ into `secrets/app/oidc-client-secret`; set `OIDC_ALLOWED_SUBJECT` to the owner's
 
 None of these is in a backup or export (BR-95.1): the backup carries the database only, as today.
 
-## IN-U11-8 — The restricted deploy path (Q9 = A: designed now, built after the first deployment by hand)
+## IN-U11-8 — The deploy path (amended 2026-12-18: request file + DSM Task Scheduler; ⏳ awaiting the owner's approval)
+
+Owner's choice (2026-12-18), after the October design (SSH forced command) stayed unbuilt on an unverified premise
+(non-administrator SSH on DSM). Rules: BR-99 as amended.
+
+**Measured on Machine 2** (2026-12-18, a read-only probe run once as root from Task Scheduler, pasted by the owner; its
+output read over the share and deleted): DSM 7.2.2-72806 Update 11; `docker` 24.0.2 (API 1.43); Compose v2.20.1 as both
+`docker compose` and `docker-compose`; the container's Compose labels are project `spotify-companion`, working
+directory `/volume1/docker/companion-server`, file `…/compose.yaml`, the same project Container Manager shows; the
+project folder is owned by the owner's DSM administrator account with ACLs. Task Scheduler repeats down to **every
+minute** (owner). A root task runs as `uid=0`.
+
+| Piece | Design |
+|---|---|
+| **Drop folder** | `/volume1/docker/companion-server/deploy/`, visible over the share: `request` (written by the agent), `processing`, `result`, `history.log` (written by the task). Holds no secret |
+| **The task** | DSM Task Scheduler, user **root**, **every minute**. Its script is **pasted into the task** (stored in DSM's configuration), never read from the share: a root task running a file this PC can write would give anything on this PC root on Machine 2 |
+| **Reference copy** | `/volume1/@companion-deploy/compose.reference.yaml`, root-only (`700`), in an `@` folder no share exports (⚠️ to verify when built: not visible over the share, and kept across a DSM update) |
+| **Compose calls** | `docker compose -p spotify-companion -f /volume1/docker/companion-server/compose.yaml …` (`pull`, `up -d`, `stop`, `start`, `ps`), so Container Manager shows the same project |
+| ***Accept compose*** | a second task, unscheduled, run by the owner by hand in DSM: copies the current `compose.yaml` to the reference after the owner has looked at it |
+| **This PC's helper** | `npm run deploy:remote -- <verb> [version]`: writes `request` with a fresh `<id>` into the drop folder named by `DEPLOY_DROP_DIR` (set locally, never committed: the share's drive letter and Machine 2's name stay out of the repository), waits up to 5 minutes for a `result` with that `<id>`, and prints it |
+| **Test** | `parse_request` and the compose check are POSIX `sh` functions in the task script, run by the suite on each accepted and refused form and on planted compose differences (CI runs on Linux; Git Bash locally) |
+
+**What a share writer can now do that it could not before**: start, stop, recreate, or deploy **published** versions
+of **this** image. It cannot run another image, mount another path or open a port (BR-99.3). It could already edit
+`compose.yaml` and read the secrets over the share (surfaced 2026-12-18; the owner kept the share as it is).
+
+**First use**: `status`, then `logs`, then the owner's rebuild replaced by `recreate` (it applies the 7 s poll already
+written to `compose.yaml`), then a release (`deploy 1.0.0-beta.11`) when U12 ships. U11 closes when a release has gone
+out this way.
+
+<details><summary>IN-U11-8 as first approved (2026-10-24): SSH forced command, superseded</summary>
+
 
 > ⚠️ **Being replaced (owner, 2026-12-18)**: a request file on the share, executed by a root task in DSM Task
 > Scheduler, with a `compose.yaml` integrity check. The amendment follows a read-only probe; until it is approved, the
@@ -138,6 +169,8 @@ None of these is in a backup or export (BR-95.1): the backup carries the databas
 over SSH at all (believed to be restricted to administrators: if so, this design returns with the fact); whether a
 `sudo` rule and files under `/usr/local/bin` survive a DSM update; where Container Manager keeps a project's
 `compose.yaml` and whether `docker compose up -d` from the shell is reflected in Container Manager.
+
+</details>
 
 ## IN-U11-9 — Off-disk copies (Q10 = A)
 

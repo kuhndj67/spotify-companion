@@ -1303,3 +1303,21 @@ anonymous manifest HTTP 200).
   after a read-only probe. The probe script is given to the owner to paste into a one-time root task; it is **not**
   stored on the share, because a root task running a file this PC can write would give anything on this PC root on
   Machine 2. Branch `u11-deploy-path`, stacked on `spotify-request-budget` (PR #36), as both append here.
+
+## 2026-12-18 — Machine 2 probe results; IN-U11-8 and BR-99 amendment written
+
+- **Owner**: *"scheduled tasks can run down to 'every minute', Probe has been run."*
+- **Measured** (the read-only probe, run once as root from Task Scheduler; output read over the share and deleted):
+  DSM 7.2.2-72806 Update 11; `docker` 24.0.2 (API 1.43); Compose v2.20.1 as `docker compose` and `docker-compose`;
+  container `spotify-companion` **`Exited (0) 2 days ago`** on `…:1.0.0-beta.10` (confirms the app is stopped);
+  Compose labels: project `spotify-companion`, working directory and file in the project folder (the project
+  Container Manager shows); the project folder is owned by the owner's DSM administrator account with ACLs.
+- ⚠️ **The running container had `POLL_INTERVAL_MS=3000`.** The owner's 2026-10-30 edit to 5000 was never applied (no
+  rebuild after it). So Machine 2 polled at **3 s** throughout, including the lockouts; this morning's correction was
+  right about the running app, and the "re-correction" was right only about the file. The 7 s now in the file applies
+  at the next recreate.
+- **Written for approval**: BR-99 amended (one-line requests: `status`, `logs`, `stop`, `start`, `recreate`,
+  `deploy <version>`; the compose check against a root-only reference; in-place edits keep the owner's ACL; one at a
+  time; health reported; an agent changes the live deployment only when the owner asks) and IN-U11-8 amended (drop
+  folder, a root task every minute with its script pasted into DSM, the reference in a root-only `@` folder, an
+  unscheduled *accept compose* task, `npm run deploy:remote`). The first approved texts are kept in `<details>`.

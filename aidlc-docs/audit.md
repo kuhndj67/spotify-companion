@@ -1352,3 +1352,23 @@ anonymous manifest HTTP 200).
 - **Guard added**: `test/deployTask.test.ts` fails if either script exceeds 7,800 characters, contains non-ASCII, or
   would exceed 8,192 with CRLF line breaks; positive control included. It caught the warning sign in
   `accept-compose.sh` on its first run.
+
+## 2026-12-18 — First runs on Machine 2; one shared result file read stale over SMB; answers now per request
+
+- **Owner**: both DSM tasks created; *accept compose* run. First `status` answered at 19:07:01Z: container `exited`,
+  last health `unhealthy`, image `1.0.0-beta.10`, `poll_ms=3000`. `logs` answered at 19:15:02Z (last lines: several
+  restarts by SIGTERM, two `503 Turnstile Unavailable` from Spotify on startup). `/volume1/@companion-deploy` is not
+  visible over the share (`ls` from this PC: no such file).
+- **Found**: the task answered every request within a minute, but the helper never saw the answers. Measured: while
+  one process here polled `deploy/result` every 5 s, every process on this PC (fresh `node`) read the previous answer
+  for minutes after the NAS replaced the file (19:27:42–19:29:23, answer written 19:28:02). Once, with the request
+  written by another program, a poller did see the change within 15 s, so it is intermittent; the mechanism (SMB
+  handle or lease caching against a file replaced locally on the NAS) is **inferred, not measured**.
+- **Changed**: the task writes each answer to `deploy/result.<id>` (a name this PC has never opened), plain
+  `deploy/result` only when no id could be read, and sweeps `result.*` regular files older than a day. The helper
+  waits for `result.<id>`, prints it and deletes it. BR-99.5, IN-U11-8 and INSTALL-SERVER N8 updated. The script is
+  7,766 characters: the owner pastes it again.
+- **Tests**: one added (answer in `result.<id>`, nothing in `result`, a day-old answer swept, a recent one kept).
+  **Positive controls run**: sweep removed → 1 failure; the shared name restored → 6 failures; restored
+  byte-identical. `npm run verify` green (2,011 pass, 1 skipped: symlinks on Windows). **Not yet verified**: that the
+  new naming is read fresh on this PC (after the re-paste).

@@ -205,9 +205,11 @@ command. The rule as first approved is kept at the end of this section.*
   separate, unscheduled task (*accept compose*) run by hand in DSM, never by a request.
 - **99.5 One at a time, always answered.** A request is renamed to `processing` before it is parsed (so it runs at
   most once); a run that is still going (a slow pull) makes the next minute's run exit at once (`mkdir` lock).
-  Every request ends with `deploy/result` (written to a temporary name, then renamed) holding: the `<id>`, the verb,
+  Every request ends with `deploy/result.<id>` (written to a temporary name, then renamed; plain `deploy/result` when
+  no `<id>` could be read) holding: the `<id>`, the verb,
   the exit code, the container's state and health, the time, and for `logs` the last 200 lines; and one line in
-  `deploy/history.log`.
+  `deploy/history.log`. A fresh name per answer because one shared name was read stale over SMB for minutes while
+  this PC polled it (measured 2026-12-18); answers older than a day are swept.
 - **99.6 Health is reported, not assumed.** After `start`, `recreate` or `deploy`, the task waits up to 180 s for the
   container's health status and reports what it saw (`healthy`, `unhealthy`, `starting` at the limit), as
   `npm run release` does.

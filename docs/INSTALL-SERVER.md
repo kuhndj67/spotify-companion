@@ -413,7 +413,8 @@ the server records.
 `status`, `logs`, `stop`, `start`, `recreate` (a rebuild that applies `compose.yaml`) and `deploy <version>` (pull
 that published image, change only the `image:` line, start). Before `start`, `recreate` and `deploy` it refuses a
 `compose.yaml` that differs from a reference copy except its `image:` and `POLL_INTERVAL_MS:` lines, so a tampered file
-is never started. Answers land in `deploy/result`; one line per request in `deploy/history.log`.
+is never started. Each answer lands in its own file, `deploy/result.<id>`, which the helper deletes after printing it; one line per
+request in `deploy/history.log`.
 
 > **👤 YOU DO THIS**, once, in DSM:
 >

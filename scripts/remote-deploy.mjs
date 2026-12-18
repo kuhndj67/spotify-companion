@@ -15,11 +15,11 @@
  * for that change (BR-99.7). `status` and `logs` only read.
  *
  * How it works: writes `request.tmp` then renames it to `request`, so the task (every minute, as root) never reads a
- * half-written line; then waits for a `result` whose `id=` matches. The task itself checks everything again: this
- * script's own check only saves a round trip.
+ * half-written line; then waits for `result.<id>`, prints it and deletes it. The task itself checks everything
+ * again: this script's own check only saves a round trip.
  */
 
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const VERBS = new Set(['status', 'logs', 'stop', 'start', 'recreate', 'deploy']);
@@ -60,22 +60,28 @@ for (const pending of ['request', 'processing']) {
 
 writeFileSync(join(drop, 'request.tmp'), `${line}\n`);
 renameSync(join(drop, 'request.tmp'), join(drop, 'request'));
+const sentAt = Date.now();
 console.log(`sent: ${line}  (the task runs every minute)`);
 
 const deadline = Date.now() + timeoutS * 1000;
-const resultPath = join(drop, 'result');
+// Each answer has its own file, result.<id>. Measured 2026-12-18: while this PC polled one file, `result`, that the
+// NAS replaced, every process here kept reading the old answer for minutes; a name never opened before reads fresh.
+const resultPath = join(drop, `result.${id}`);
+const refusedPath = join(drop, 'result');
 for (;;) {
   if (existsSync(resultPath)) {
     const text = readFileSync(resultPath, 'utf8');
     if (text.startsWith(`id=${id}\n`)) {
       console.log(text.trimEnd());
+      rmSync(resultPath, { force: true });
       const exit = /^exit=(\d+)$/m.exec(text);
       process.exit(exit ? Number(exit[1]) : 1);
     }
-    if (/^id=\n/.test(text) && !existsSync(join(drop, 'request')) && !existsSync(join(drop, 'processing'))) {
-      console.log(text.trimEnd());
-      fail('The task refused the request (it could not read an id).', 2);
-    }
+  }
+  if (!existsSync(join(drop, 'request')) && !existsSync(join(drop, 'processing')) && existsSync(refusedPath)
+      && statSync(refusedPath).mtimeMs >= sentAt - 2000 && /^id=\n/.test(readFileSync(refusedPath, 'utf8'))) {
+    console.log(readFileSync(refusedPath, 'utf8').trimEnd());
+    fail('The task refused the request (it could not read an id).', 2);
   }
   if (Date.now() > deadline) fail(`No result after ${timeoutS} s. Is the task enabled? The request may still run.`, 1);
   await new Promise((resolve) => setTimeout(resolve, 5000));

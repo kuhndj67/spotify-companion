@@ -133,12 +133,12 @@ minute** (owner). A root task runs as `uid=0`.
 
 | Piece | Design |
 |---|---|
-| **Drop folder** | `/volume1/docker/companion-server/deploy/`, visible over the share: `request` (written by the agent), `processing`, `result`, `history.log` (written by the task). Holds no secret |
+| **Drop folder** | `/volume1/docker/companion-server/deploy/`, visible over the share: `request` (written by the agent), `processing`, `result.<id>` (one per answer; `result` for a request with no readable id), `history.log` (written by the task). Holds no secret |
 | **The task** | DSM Task Scheduler, user **root**, **every minute**. Its script is **pasted into the task** (stored in DSM's configuration), never read from the share: a root task running a file this PC can write would give anything on this PC root on Machine 2 |
 | **Reference copy** | `/volume1/@companion-deploy/compose.reference.yaml`, root-only (`700`), in an `@` folder no share exports (⚠️ to verify when built: not visible over the share, and kept across a DSM update) |
 | **Compose calls** | `docker compose -p spotify-companion -f /volume1/docker/companion-server/compose.yaml …` (`pull`, `up -d`, `stop`, `start`, `ps`), so Container Manager shows the same project |
 | ***Accept compose*** | a second task, unscheduled, run by the owner by hand in DSM: copies the current `compose.yaml` to the reference after the owner has looked at it |
-| **This PC's helper** | `npm run deploy:remote -- <verb> [version]`: writes `request` with a fresh `<id>` into the drop folder named by `DEPLOY_DROP_DIR` (set locally, never committed: the share's drive letter and Machine 2's name stay out of the repository), waits up to 5 minutes for a `result` with that `<id>`, and prints it |
+| **This PC's helper** | `npm run deploy:remote -- <verb> [version]`: writes `request` with a fresh `<id>` into the drop folder named by `DEPLOY_DROP_DIR` (set locally, never committed: the share's drive letter and Machine 2's name stay out of the repository), waits up to 5 minutes for `result.<id>`, prints it and deletes it |
 | **Test** | `parse_request` and the compose check are POSIX `sh` functions in the task script, run by the suite on each accepted and refused form and on planted compose differences (CI runs on Linux; Git Bash locally) |
 
 **What a share writer can now do that it could not before**: start, stop, recreate, or deploy **published** versions

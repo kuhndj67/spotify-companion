@@ -2,6 +2,7 @@
 # Spotify Companion deploy task (U11 Step 17; BR-99, IN-U11-8; docs/INSTALL-SERVER.md N8).
 # PASTE INTO A DSM TASK (user root, every minute). Never run it from a file on a share: a root task running a
 # file others can write gives them root. Requests: <id> status|logs|stop|start|recreate|deploy <version>
+# Answer: result.<id> (one name, polled over SMB, read stale), or result if no id.
 # DSM limits this box to 8192 characters: test/deployTask.test.ts keeps the file under 7800.
 
 set -u
@@ -151,7 +152,7 @@ run_request() {
 safe_target() { [ ! -L "$1" ] && { [ ! -e "$1" ] || [ -f "$1" ]; }; }
 
 write_result() {
-  _out="$DROP/result"; _tmp="$DROP/.result.tmp"
+  _out="$DROP/result${REQ_ID:+.$REQ_ID}"; _tmp="$DROP/.result.tmp"
   rm -f "$_tmp"
   ( set -C; {
       printf 'id=%s\nverb=%s\nexit=%s\nstate=%s\nhealth=%s\nimage=%s\npoll_ms=%s\nat=%s\nmessage=%s\n' \
@@ -184,6 +185,7 @@ main() {
   fi
   [ -n "$STATE" ] || container_facts
   rm -f "$DROP/processing"
+  find "$DROP" -maxdepth 1 -type f -name 'result.*' -mmin +1440 -exec rm -f {} \; 2>/dev/null
   write_result
 }
 

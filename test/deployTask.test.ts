@@ -12,7 +12,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, symlinkSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, symlinkSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -154,7 +154,7 @@ function project(compose = REFERENCE, reference: string | null = REFERENCE) {
   return {
     root, proj, ref, run,
     request: (line: string) => writeFileSync(join(proj, 'deploy', 'request'), `${line}\n`),
-    result: () => read(join(proj, 'deploy', 'result')),
+    result: (id?: string) => read(join(proj, 'deploy', id ? `result.${id}` : 'result')),
     history: () => read(join(proj, 'deploy', 'history.log')),
     docker: () => read(log),
     compose: () => read(join(proj, 'compose.yaml')),
@@ -178,8 +178,8 @@ describe('the task, end to end with a fake docker', () => {
     try {
       p.request('s1 status');
       p.run();
-      assert.match(p.result(), /^id=s1\nverb=status\nexit=0\nstate=running\nhealth=healthy\n/);
-      assert.match(p.result(), /\npoll_ms=7000\n/);
+      assert.match(p.result('s1'), /^id=s1\nverb=status\nexit=0\nstate=running\nhealth=healthy\n/);
+      assert.match(p.result('s1'), /\npoll_ms=7000\n/);
       assert.ok(!existsSync(join(p.proj, 'deploy', 'request')) && !existsSync(join(p.proj, 'deploy', 'processing')));
       assert.match(p.history(), / s1 status exit=0 read only\n$/);
       assert.doesNotMatch(p.docker(), /compose|pull|stop|start/);
@@ -202,7 +202,7 @@ describe('the task, end to end with a fake docker', () => {
     try {
       p.request('d1 deploy 1.0.0-beta.11');
       p.run();
-      assert.match(p.result(), /^id=d1\nverb=deploy\nexit=0\n/);
+      assert.match(p.result('d1'), /^id=d1\nverb=deploy\nexit=0\n/);
       assert.match(p.docker(), /^pull ghcr\.io\/kuhndj67\/spotify-companion:1\.0\.0-beta\.11$/m);
       assert.match(p.docker(), /^compose -p spotify-companion -f .*compose\.yaml up -d$/m);
       assert.equal(p.compose(), REFERENCE.replace('1.0.0-beta.10', '1.0.0-beta.11'));
@@ -217,8 +217,8 @@ describe('the task, end to end with a fake docker', () => {
       try {
         p.request(`t1 ${verb}`);
         p.run();
-        assert.match(p.result(), /\nexit=1\n/, verb);
-        assert.match(p.result(), /message=compose\.yaml differs from the reference at line 12/, verb);
+        assert.match(p.result('t1'), /\nexit=1\n/, verb);
+        assert.match(p.result('t1'), /message=compose\.yaml differs from the reference at line 12/, verb);
         assert.doesNotMatch(p.docker(), / up /, verb);
         assert.equal(p.compose(), tampered, verb);
         assert.equal(p.reference(), REFERENCE, verb);
@@ -231,7 +231,7 @@ describe('the task, end to end with a fake docker', () => {
     try {
       p.request('r1 recreate');
       p.run();
-      assert.match(p.result(), /\nexit=0\n/);
+      assert.match(p.result('r1'), /\nexit=0\n/);
       assert.match(p.docker(), / up -d --force-recreate$/m);
       assert.equal(p.reference(), REFERENCE.replace('5000', '7000'));
     } finally { p.cleanup(); }
@@ -242,8 +242,25 @@ describe('the task, end to end with a fake docker', () => {
     try {
       p.request('n1 start');
       p.run();
-      assert.match(p.result(), /message=no reference copy: run the accept-compose task first/);
+      assert.match(p.result('n1'), /message=no reference copy: run the accept-compose task first/);
       assert.doesNotMatch(p.docker(), / up /);
+    } finally { p.cleanup(); }
+  });
+
+  it('answers in result.<id>, a name the polling PC has never opened, and sweeps day-old answers', () => {
+    const p = project();
+    try {
+      const drop = join(p.proj, 'deploy');
+      writeFileSync(join(drop, 'result.old'), 'id=old\n');
+      writeFileSync(join(drop, 'result.recent'), 'id=recent\n');
+      const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000);
+      utimesSync(join(drop, 'result.old'), twoDaysAgo, twoDaysAgo);
+      p.request('u1 status');
+      p.run();
+      assert.match(p.result('u1'), /^id=u1\nverb=status\nexit=0\n/);
+      assert.equal(p.result(), '', 'nothing in the shared name');
+      assert.ok(!existsSync(join(drop, 'result.old')), 'a day-old answer is swept');
+      assert.ok(existsSync(join(drop, 'result.recent')), 'a recent answer is kept (positive control)');
     } finally { p.cleanup(); }
   });
 

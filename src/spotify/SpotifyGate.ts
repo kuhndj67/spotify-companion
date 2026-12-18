@@ -49,6 +49,11 @@ export interface DoorGate {
   reportRefusal(response: { readonly status: number; readonly retryAfter: string | null; readonly body: string | null }): void;
 }
 
+/** Door 1 also reports the connector's text refusal, which has no status and no `Retry-After` (BR-103.3). */
+export interface ConnectorGate extends DoorGate {
+  reportTextRefusal(): Promise<void>;
+}
+
 export interface GateStore {
   load(): ConnectionLoad;
   save(state: ConnectionState): AtomicWriteOutcome;
@@ -65,7 +70,7 @@ export type ResumeResult =
 
 interface DenialCount { pending: number; total: number; lastLogMs: number }
 
-export class SpotifyGate implements DoorGate {
+export class SpotifyGate implements ConnectorGate {
   readonly #store: GateStore;
   readonly #now: () => number;
   readonly #log: (line: string) => void;

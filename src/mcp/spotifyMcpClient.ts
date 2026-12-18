@@ -17,6 +17,9 @@ import { isMcpErrorText } from '../configuration/mcpErrorText.js';
 import { parseNowPlaying, type NowPlaying } from './parseNowPlaying.js';
 import { waitForProcessExit } from './processExit.js';
 import { readAppVersion } from '../version.js';
+import { isRateLimited } from '../pollBackoff.js';
+import type { Purpose } from '../spotify/connection.js';
+import { SpotifyPausedError, type ConnectorGate } from '../spotify/SpotifyGate.js';
 
 /**
  * A tool that answered with an error **as text** (FR-71, BR-58.1).
@@ -81,14 +84,28 @@ export class SpotifyMcpClient {
   #connecting: Promise<Client> | null = null;
   /** U9 (LC-61): a reason not to spawn the connector at all, or `null`. Read before every spawn. */
   readonly #blockedBecause: () => string | null;
+  /** U12, door 1 (LC-102): asked immediately before every tool call. */
+  readonly #gate: ConnectorGate;
+  /** Tests only: a fake connector instead of the spawned child process. */
+  readonly #connectFake: (() => Promise<Client>) | null;
 
-  constructor(options: { readonly blockedBecause?: () => string | null } = {}) {
+  constructor(options: {
+    readonly gate: ConnectorGate;
+    readonly blockedBecause?: () => string | null;
+    readonly connect?: () => Promise<Client>;
+  }) {
+    this.#gate = options.gate;
     this.#blockedBecause = options.blockedBecause ?? (() => null);
+    this.#connectFake = options.connect ?? null;
   }
 
   async #connect(): Promise<Client> {
     const blocked = this.#blockedBecause();
     if (blocked !== null) throw new CredentialsDirectoryError(blocked);
+    if (this.#connectFake !== null) {
+      this.#client = await this.#connectFake();
+      return this.#client;
+    }
     const transport = new StdioClientTransport(connectorSpawnParams(config));
 
     const client = new Client(
@@ -116,16 +133,23 @@ export class SpotifyMcpClient {
     return this.#connecting;
   }
 
-  /** Calls a tool and returns the concatenated text content blocks. */
-  async #callToolText(name: string, args: Record<string, unknown> = {}): Promise<string> {
+  /**
+   * Calls a tool and returns the concatenated text content blocks.
+   *
+   * U12 (P-103): the gate is asked AFTER the connection is ready and IMMEDIATELY before `callTool`, so a pause pressed
+   * while the connector was starting still stops the call. A rate-limit refusal (as text) is reported to the gate,
+   * which makes its one read of Spotify's wait (BR-103.3); the error is thrown as before.
+   */
+  async #callToolText(name: string, purpose: Purpose, args: Record<string, unknown> = {}): Promise<string> {
     const client = await this.#getClient();
 
     let result;
     try {
+      this.#gate.admit('connector', purpose);
       result = await client.callTool({ name, arguments: args });
     } catch (error) {
-      // Drop the connection so the next attempt gets a fresh process.
-      this.#client = null;
+      // Drop the connection so the next attempt gets a fresh process. A denial sent nothing: keep the connection.
+      if (!(error instanceof SpotifyPausedError)) this.#client = null;
       throw error;
     }
 
@@ -140,13 +164,16 @@ export class SpotifyMcpClient {
       .join('\n');
 
     // FR-71: the server reports failures as ordinary text, without `isError`. Treat it exactly like `isError`.
-    if (isMcpErrorText(text)) throw new McpToolError(name, text);
+    if (isMcpErrorText(text)) {
+      if (isRateLimited(text)) void this.#gate.reportTextRefusal().catch(() => undefined);
+      throw new McpToolError(name, text);
+    }
     return text;
   }
 
   /** Returns the current track, or null when nothing is playing. */
   async getNowPlaying(): Promise<NowPlaying | null> {
-    const text = await this.#callToolText('getNowPlaying');
+    const text = await this.#callToolText('getNowPlaying', 'poll');
     return parseNowPlaying(text);
   }
 

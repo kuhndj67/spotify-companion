@@ -116,7 +116,6 @@ if (credentialsDirectoryText !== null) console.error(`[credentials] ${credential
 const connectorUtils = join(config.mcpServerCwd, 'src', 'utils.ts');
 const hostConnectorText = hostConnectorMessage(config.inContainer, existsSync(connectorUtils) ? readFileSync(connectorUtils, 'utf8') : null);
 if (hostConnectorText !== null) console.error(`[connector] ${hostConnectorText}`);
-const spotify = new SpotifyMcpClient({ blockedBecause: () => credentialsDirectoryText ?? hostConnectorText });
 
 /**
  * ⚠️ On its own mount, NOT in `config/` (Infrastructure Q1 = C).
@@ -139,6 +138,10 @@ const AUTOMATION_STATE_PATH =
 const spotifyGate = new SpotifyGate(
   new ConnectionStateStore(join(dirname(AUTOMATION_STATE_PATH), CONNECTION_STATE_FILE)),
 );
+const spotify = new SpotifyMcpClient({
+  gate: spotifyGate,
+  blockedBecause: () => credentialsDirectoryText ?? hostConnectorText,
+});
 const webApi = new SpotifyWebApiClient(spotifyGate);
 spotifyGate.setReasonReader(() => webApi.readRefusal());
 const enrichment = new EnrichmentService(webApi);

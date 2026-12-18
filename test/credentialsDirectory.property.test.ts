@@ -121,7 +121,10 @@ describe('the diagnostics step', () => {
 
 describe('SpotifyMcpClient refuses to spawn when blocked (P-68)', () => {
   it('throws CredentialsDirectoryError with the reason, and never starts the connector', async () => {
-    const client = new SpotifyMcpClient({ blockedBecause: () => 'mount ./secrets as a directory' });
+    const client = new SpotifyMcpClient({
+      gate: { admit: () => {}, reportRefusal: () => {}, reportTextRefusal: async () => {} },
+      blockedBecause: () => 'mount ./secrets as a directory',
+    });
     await assert.rejects(client.getNowPlaying(), (error: unknown) => {
       assert.ok(error instanceof CredentialsDirectoryError);
       assert.equal((error as Error).message, 'mount ./secrets as a directory');

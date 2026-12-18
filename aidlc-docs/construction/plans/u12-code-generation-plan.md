@@ -1,8 +1,7 @@
 # Code Generation Plan — U12: Spotify Request Budget
 
 **Date**: 2026-12-18 · **Stage**: CONSTRUCTION — Code Generation (Part 1, planning), Unit U12
-**Status**: plan WRITTEN, Q1–Q2 open, awaiting the owner's approval. When approved, this plan is the single source of
-truth for U12's Code Generation.
+**Status**: ✅ **APPROVED** (owner, 2026-12-18: *"approve the plan, push the branch and open the PR and increase the interval when no listener is active. by 2000ms"*): Q1 = A, Q2 = A. This plan is the single source of truth for U12's Code Generation.
 **Workspace root**: `D:/Software/Spotify` · **Project type**: Brownfield (modify in place; never duplicate a file)
 **Inputs** (all approved): FD BR-100…BR-111 (2026-12-17) · NFR Design P-102…P-111, LC-97…LC-109, PBT-101…PBT-110
 (2026-12-17) · Infrastructure IN-U12-1…6 (2026-12-18) · requirements FR-83…85 (ratified 2026-12-16) · story **US-35**
@@ -52,7 +51,7 @@ first, then a code branch from `main`.
 | **A** | ⭐ **Precedent**: push `spotify-request-budget` and open its pull request now (design + the 5 s poll change); you merge it; then `u12-code-generation` from `main`, one commit per step, its own pull request at the end. Reviews stay small, and the 5 s change reaches `main` now |
 | **B** | **One branch**: continue on `spotify-request-budget` and open one pull request when the code is done |
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-18: *"push the branch and open the PR"*)
 
 ### Q2 — Relief on Machine 2 before U12 ships
 
@@ -64,7 +63,7 @@ Unless you changed it by hand, Machine 2 polls every 3 s today, about 1,200 requ
 | **A** | ⭐ **You edit one line on Machine 2 now**: `POLL_INTERVAL_MS: 3000` → `5000` in its compose file, then restart the container. No release; works with `beta.10` as it is; ~40% fewer requests from today. (If it already says 5000, nothing to do; please tell me which it says) |
 | **B** | **Wait for U12** (`1.0.0-beta.11` carries the 5 s default and the pause) |
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-18: *"increase the interval when no listener is active. by 2000ms. You should be able to find the current interval on the docker share (U:/)"*). Read as: 3000 → 5000 ms on Machine 2, applied when nobody is listening (a restart ends a play in progress). The owner asked me to make the edit on the share; the restart is the owner's.
 
 ---
 

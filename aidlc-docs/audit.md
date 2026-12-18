@@ -1254,3 +1254,12 @@ anonymous manifest HTTP 200).
 - **Code Generation plan** (Part 1): `construction/plans/u12-code-generation-plan.md`, 16 steps, Q1 (branch: push the
   design branch as a pull request first, recommended) and Q2 (the owner sets `POLL_INTERVAL_MS: 5000` on Machine 2 by
   hand now, recommended). Awaiting approval.
+
+## 2026-12-18 — U12 Code Generation plan approved (Q1 = A, Q2 = A); design branch pushed
+
+- **Owner**: *"approve the plan, push the branch and open the PR and increase the interval when no listener is active.
+  by 2000ms. You should be able to find the current interval on the docker share (U:/)"*.
+- Q1 = A: `spotify-request-budget` pushed and its pull request opened (design + the 5 s default); code follows on
+  `u12-code-generation` from `main` after the owner merges.
+- Q2 = A: read as raising Machine 2's `POLL_INTERVAL_MS` by 2000 ms (3000 → 5000), applied when nobody is listening.
+  The owner directed the edit on the share; the result is logged below when done.

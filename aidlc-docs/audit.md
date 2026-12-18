@@ -1278,3 +1278,28 @@ anonymous manifest HTTP 200).
   property tests generate (1, 3, 5 s, per the 2026-10-30 entry), and skip confirmation's 3 s grace would leave more
   skips `unconfirmed` (~57% at 7 s, inferred the same way as the ~40% at 5 s, not measured). Nothing on the share was
   changed.
+
+## 2026-12-18 — Machine 2 poll set to 7 s on the share; U11 Step 17 reopened: request file + DSM task
+
+- **Owner**: *"I need to manually rebuild the project before it's picked up... but you can update the share to make
+  that task trivial."* Read as Q2's option (a). **Done**: Machine 2's `compose.yaml` over the share, one line,
+  `POLL_INTERVAL_MS: 5000` → `7000` (diff checked: the only change; the original kept in the session scratchpad). It
+  takes effect at the owner's next rebuild. ⚠️ 7 s is outside the classifier's tested poll intervals (1, 3, 5 s) and
+  leaves more skips `unconfirmed` (~57%, inferred); raised to the owner before the edit.
+- **Measured** (unauthenticated or read-only, from this PC): SSH 222 and DSM 5000/5001 answer; DSM lists
+  `SYNO.Docker.Project` and `SYNO.Core.TaskScheduler`. The app's port **3443 is closed** on Machine 2's LAN address;
+  `history.db` last written 2026-12-16 11:25 local; **no `history.db.lock`** (held while running, deleted on an orderly
+  stop). So the app is very probably **stopped** since 2026-12-16 (the owner stopped it for the lockout), although the
+  owner believed it running. Not confirmed from inside.
+- ⚠️ **Security-posture fact, surfaced**: this PC's share access reads and writes the whole project folder on Machine 2,
+  including `compose.yaml` and `secrets/app/` (Spotify credentials, session key, OIDC client secret, TLS key). File
+  names were listed; no secret was opened. Anything running as the owner here can change what the next rebuild runs.
+- **Owner, on a deploy pipeline** (start, stop, rebuild, status, logs): chose **a request file on the share, executed
+  by a root task in DSM Task Scheduler** (recommended) over the October design (SSH forced command, IN-U11-8, never
+  built: non-administrator SSH on DSM still unverified) and over the DSM Web API (would put a DSM administrator
+  credential on this PC). And **keep the share, with an integrity check**: the root script refuses a `compose.yaml`
+  that differs from a root-owned reference outside the lines it may change.
+- This **amends U11's approved Infrastructure Design (IN-U11-8) and BR-99**: the amendment is written for approval
+  after a read-only probe. The probe script is given to the owner to paste into a one-time root task; it is **not**
+  stored on the share, because a root task running a file this PC can write would give anything on this PC root on
+  Machine 2. Branch `u11-deploy-path`, stacked on `spotify-request-budget` (PR #36), as both append here.

@@ -121,6 +121,10 @@ None of these is in a backup or export (BR-95.1): the backup carries the databas
 
 ## IN-U11-8 — The restricted deploy path (Q9 = A: designed now, built after the first deployment by hand)
 
+> ⚠️ **Being replaced (owner, 2026-12-18)**: a request file on the share, executed by a root task in DSM Task
+> Scheduler, with a `compose.yaml` integrity check. The amendment follows a read-only probe; until it is approved, the
+> design below stands, unbuilt.
+
 | Piece | Design |
 |---|---|
 | User | a dedicated host user, **not** an administrator, **not** in the `docker` group |

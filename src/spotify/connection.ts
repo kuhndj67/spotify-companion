@@ -27,6 +27,9 @@ export const REASON_MAX_CHARS = 200;
  */
 export const MAX_RETRY_AFTER_S = 10 * 365 * 24 * 3600;
 
+/** Denied requests are logged at most once per door per this interval, as a count (BR-111.1). */
+export const DENIAL_LOG_INTERVAL_MS = 60_000;
+
 // ─── Vocabulary (domain-entities.md) ─────────────────────────────────────────────────────────────────────────────
 
 export type ConnectionMode = 'running' | 'paused' | 'waiting' | 'trial' | 'unreadable';
@@ -267,3 +270,40 @@ export const DENIAL_MESSAGES: Readonly<Record<ClosedMode, string>> = {
   trial: "Not sent: only the poll may try while Spotify's wait ends.",
   unreadable: 'Not sent: the Spotify pause file could not be read.',
 };
+
+// ─── BR-102, BR-103, BR-104: transitions ─────────────────────────────────────────────────────────────────────────
+
+/**
+ * What can happen to the saved state. Time is not an event: the clock only changes the mode `connectionMode` derives
+ * (P-105), so a wait can never be cleared by time alone, and a manual pause outlives any wait.
+ */
+export type ConnectionEvent =
+  | { readonly kind: 'pause'; readonly atMs: number }
+  | { readonly kind: 'resume' }
+  | { readonly kind: 'refusal'; readonly wait: SpotifyWait }
+  | { readonly kind: 'trial-answered'; readonly atMs: number };
+
+/**
+ * The next saved state (PBT-106).
+ *
+ * - *Pause* sets the manual fact, keeps any wait, and is idempotent (BR-102.1). From `unreadable` it writes a fresh
+ *   paused file.
+ * - *Resume* clears both facts: "talk to Spotify now" (BR-102.2), from every mode including `unreadable`.
+ * - A *refusal* with a wait replaces the wait and keeps the manual fact. In `unreadable` nothing was sent, so nothing
+ *   changes.
+ * - The *trial answered* clears the wait, only when the mode at that moment is `trial` (BR-104.2): an answer that
+ *   arrives while paused or waiting changes nothing (BR-104.3).
+ */
+export function transition(state: LoadedState, event: ConnectionEvent): LoadedState {
+  switch (event.kind) {
+    case 'resume':
+      return RUNNING_STATE;
+    case 'pause':
+      if (state === 'unreadable') return { version: 1, manualPause: { since: new Date(event.atMs).toISOString() }, spotifyWait: null };
+      return state.manualPause !== null ? state : { ...state, manualPause: { since: new Date(event.atMs).toISOString() } };
+    case 'refusal':
+      return state === 'unreadable' ? state : { ...state, spotifyWait: event.wait };
+    case 'trial-answered':
+      return connectionMode(state, event.atMs, false) === 'trial' && state !== 'unreadable' ? { ...state, spotifyWait: null } : state;
+  }
+}

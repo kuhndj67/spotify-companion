@@ -88,11 +88,15 @@ Each step lists what it builds, its tests, and the design it implements. Paths a
   missing → `running`; a failing writer returns `{ ok: false }`. *BR-105, P-107, P-108.*
   ✅ 2026-12-18: `test/connectionStateStore.test.ts`, 20 tests (14 bad files, each `unreadable` and untouched); 4
   mutations each caught. Every known field is required and never defaulted; unknown extra fields are ignored.
-- [ ] **Step 3 — The gate** (LC-98): `src/spotify/SpotifyGate.ts`, `SpotifyPausedError`; transitions as a pure
+- [x] **Step 3 — The gate** (LC-98): `src/spotify/SpotifyGate.ts`, `SpotifyPausedError`; transitions as a pure
   function plus the holder; single-flight reason read; denial counts and log lines (BR-111). Tests: **PBT-106**,
   **PBT-108** (with arbitrary reasons including *rate limit* and *429*); 20 concurrent refusals → one read; *Resume*
   with a failing writer → closed and `503`-shaped result; *Pause* with a failing writer → closed, `saved: false`.
   *BR-100–104, P-102, P-104, P-106, P-107.*
+  ✅ 2026-12-18: `test/spotifyGate.test.ts`, 17 tests; the pure `transition` lives in `connection.ts` (PBT-106
+  over it). 7 mutations each caught. Found while checking them: a fake reason reader that never resolved turned two
+  caught mutations into a hang that cancelled every later test; every fake read is now released, so they fail on
+  the count. A refusal's wait takes effect even when it cannot be saved (closing is the safe direction, as *Pause*).
 
 ### Part B — The three doors and the structural guard
 

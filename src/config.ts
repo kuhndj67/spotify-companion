@@ -84,7 +84,7 @@ export const config = {
    * polls at all — this is the only thing that drives load against Spotify, regardless of
    * how many tabs are open.
    */
-  pollIntervalMs: int('POLL_INTERVAL_MS', 3000),
+  pollIntervalMs: int('POLL_INTERVAL_MS', 5000),
 
   /**
    * Reject requests that did not originate from this machine (Q7/Q9). Kept deliberately

@@ -55,7 +55,9 @@ describe('compose.server.yaml differs from compose.app.yaml only as IN-U11-2 lis
   });
 
   it('the positive control: the parser sees a planted difference', () => {
-    const planted = app.replace('      POLL_INTERVAL_MS: 3000', '      POLL_INTERVAL_MS: 9999');
+    // Planted against whatever value is there: a literal here went inert when the value moved (2026-10-30).
+    const planted = app.replace(/^( {6}POLL_INTERVAL_MS: )\d+$/m, '$19999');
+    assert.notEqual(planted, app, 'the plant must change the template');
     assert.notEqual(environment(planted).get('POLL_INTERVAL_MS'), environment(app).get('POLL_INTERVAL_MS'));
   });
 });

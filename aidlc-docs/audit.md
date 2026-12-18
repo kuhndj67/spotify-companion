@@ -1102,3 +1102,276 @@ anonymous manifest HTTP 200).
 - **Owner**: *"go ahead with 1 and 2"*: the GitHub Release `v1.0.0-beta.10` published as a pre-release with the drafted
   notes (https://github.com/kuhndj67/spotify-companion/releases/tag/v1.0.0-beta.10). The owner has removed the
   removable drive holding the CA key (kept offline, IN-U11-5).
+
+## 2026-10-29T13:00:00Z — Spotify quota lockout again, Machine 2 alone; request-budget round opened
+
+- **Owner**: *"spotify is limiting the app again after it was running overnight (with no music playing)… now only one
+  version of the app appears to be running."* Checked here: this PC's old `spotify-now-playing` container exited 10 days
+  ago and no app process runs, so Machine 2 was the only caller.
+- **Counted from the code, not measured live**: one poll = one `GET /me/player` (pinned connector `6065ce5c`,
+  `getNowPlaying`); at 3 s that is ~1,200 requests an hour whether or not anything plays. Nothing slows it while idle.
+- **Owner** stopped Machine 2's container, then: *"measure and see if we can determine when it will unlock"*. One token
+  refresh (no new refresh token returned; nothing written) and one `GET /me/player/currently-playing` from this PC at
+  12:55:17Z: `429`, `QUOTA_EXCEEDED`, `Retry-After: 5923` → unlock ≈ **14:34:00Z**. The 10-23 lockout's also ended at
+  ≈ :34:03 (22:34Z): two points consistent with fixed reset times, not established.
+- **Corrected** CONTRIBUTING.md, which described the limit only as Spotify's rolling 30-second windows; both measured
+  lockouts were the hours-long `QUOTA_EXCEEDED` quota.
+- **Owner**: *"continue"* → the round opened: Requirements Questions 37–39 (idle polling; #29 reason and wait; #30
+  pause) and Units Question 9 (placement). Nothing built. Branch `spotify-request-budget`, stacked on PR #33 because both
+  append here.
+
+## 2026-10-30 — The poll baseline moves to 5 s; state-sensitive polling filed as #35
+
+- **Owner** answered Requirements Question 37 with X: a **5 s** baseline now, and a work item for a state-sensitive
+  routine (30 s when idle or when no browser is connected; 5 s when a browser is connected and something plays).
+- **Done**: `POLL_INTERVAL_MS` 3000 → 5000 in `compose.yaml`, `compose.app.yaml`, `compose.server.yaml` and the
+  `src/config.ts` default. Recording at 5 s is inside what the classifier's property tests already generate (1, 3, 5 s).
+- ⚠️ **Found, not measured**: skip confirmation reads the latest poll snapshot 3 s after the skip
+  (`SKIP_CONFIRMATION_GRACE_MS`), so it relied on a 3 s poll always landing inside the grace. At 5 s the snapshot can
+  still predate the skip; inferred, if poll timing is uniform: ~40% of skips record `unconfirmed`. Safety unchanged
+  (unconfirmed counts as landed, P-30); the indicator and the attempt rows would be wrong. Not changed: the grace is a
+  safety-adjacent constant; surfaced to the owner.
+- **A positive control went inert**: `serverTemplate.test.ts` planted its difference by replacing the literal
+  `POLL_INTERVAL_MS: 3000`; after the change the replace matched nothing. Now it plants against any value and asserts
+  the plant changed the text. `npm run verify` green.
+- **Filed** issue #35 (owner direction), linked to W-7, #29 and #30, with the points for its requirements round: the
+  no-client-while-playing case (data quality, rule latency, skip confirmation), what counts as connected, idle
+  detection, and measuring it.
+- **Owner** on the skip-confirmation effect: *"A - accept for now"*: the 3 s grace stays; at 5 s some skips that
+  landed may record `unconfirmed` (~40% inferred, not measured). Revisit with #35, or if the unconfirmed rate is
+  measured and misleads.
+
+## 2026-12-16 — Lockouts continue at 5 s; the request-budget round answered: U12 Spotify Request Budget
+
+- **Owner**: *"The site has been running for a while, I've not noted any bugs but we do still have the issue of Spotify
+  locking us out if we let the site keep pinging their servers (even with the longer timeouts). I think the easiest way
+  to address this short term is to add the ability to stop/start the spotify connection (right now I have to stop the
+  whole container)"*. Not measured here: no lockout was probed this time; the report is the owner's.
+- Answers given in a question prompt (scope, how a pause ends, where the control goes, placement):
+  - **Requirements Question 38 = A**: *"Pause + Q38 together"*.
+  - **Requirements Question 39 = X**: build the pause (my recommendation was to defer it). How it ends: *"So if the
+    connection gets shut down by spotify then we should use the timer (though the manual button should be able to
+    override)."* The control goes in the **Spotify indicator's pop-up** (recommended option).
+  - **Units Question 9 = A**: **U12 Spotify Request Budget**, built next, alongside U11's Step 17; Team Operations
+    **U12 → U13** (`unit-of-work.md`, the dependency matrix, the execution plan, NFR-35…39 and the §5.1 pointer in
+    `requirements.md`). Earlier records keep "U12" for Team Operations.
+- **Drafted, not ratified**: `requirements.md` §3.11, **FR-83** (manual pause through one gate, with a structural test
+  that must catch a planted bypass), **FR-84** (a refusal reads the reason once, then waits until `Retry-After`; the
+  button overrides), **FR-85** (a pause recorded as a gap in observation; added by me as a consequence of FR-83, for
+  the owner to accept or strike).
+- ⚠️ **Interpretations to confirm**: "override" read as both *Resume now* during Spotify's wait and *Pause* staying on
+  after it. **Not answered**: whether a manual pause survives a restart, so **Question 40** was added (recommended A,
+  kept in `state/`).
+- Checked in the code while drafting: catch-up plays already carry the `not-observed` outcome
+  (`src/history/playStats.ts`), and the label sweep calls Spotify (`src/musicbrainz/LabelBackfillJob.ts`), so it is
+  one of the callers the gate must cover. Nothing built.
+
+## 2026-12-16 — FR-83…85 ratified (Question 40 = A); U12 Functional Design plan written
+
+- **Owner**: *"yes, approve all three and start U12 design"*: Question 40 = **A** (a manual pause and Spotify's wait
+  survive a restart, in `state/`); the two-way reading of "override" confirmed; **FR-83…85 ratified**, FR-85 kept.
+- **U12 Functional Design started**: `construction/plans/u12-functional-design-plan.md`, Q1–Q12 open;
+  `construction/u12-spotify-request-budget/HANDOFF.md` created.
+- **Read from the code, not measured**: nine paths reach Spotify through three doors (the connector, which refreshes
+  its own token inside the poll; `SpotifyWebApiClient`; the skip's own `fetch`). The Diagnostics dialog makes about
+  four Spotify requests each time it runs.
+- ⚠️ **Defect found**: `toPlaybackSample` maps an error snapshot to `null`, which the observer reads as nothing
+  playing, so a lockout closed the play in progress as `playback-stopped`/`pause-idle` (`src/server.ts:584`,
+  `src/history/PlayObserver.ts:145–150`). Rows affected **not counted**; plan Q4.
+- The refusal body's JSON shape was never recorded (the probes printed status, `Retry-After` and the reason only):
+  FR-84's parser has no real fixture until the next lockout.
+
+## 2026-12-17 — U12 FD plan answered (Q1–Q12 all A); Functional Design written; Q4 measured
+
+- **Owner**: *"accept all twelve recommendations and write the design"*.
+- **Measured (Q4)**, read-only on a copy of `data/history.db` in the session scratchpad (`data/` only read): 1,495
+  live plays 2026-08-26 … 2026-10-24, 99 closed `playback-stopped`/`pause-idle`. **No play ended inside the known
+  lockout windows** on this machine (2026-10-22 ~22:00Z; 2026-10-23 13:40Z onwards; 20:50–21:10Z). **3 rows** (ids 663,
+  1102, 1317) match one missed poll: closed `playback-stopped` with the last sample playing, the same track continuing
+  6 s later with progress 6 s on; all `unknown`. Whether those were error ticks or a transient empty answer cannot be
+  told from the database. Machine 2's history since 2026-10-28 is **not measured**. No row changed.
+- **Found while designing**: skipping error ticks alone is not enough. The classifier credits listened time across a
+  gap (bounded by wall time), but a track change after a long unobserved run would close on `track-change` and could
+  be classified `skipped`. Hence BR-107.3: a run of non-samples over **15 s** (proposed, for the owner) closes the
+  play `observation-lost`, and such runs are recorded as gaps (BR-108).
+- **Written**: `construction/u12-spotify-request-budget/functional-design/` (business-logic-model, business-rules
+  BR-100…111, domain-entities, frontend-components); **US-35** in `stories.md` (FR-83…85). Awaiting approval.
+
+## 2026-12-17 — U12 Functional Design approved; NFR Design plan written
+
+- **Owner**: *"approve the design and the 15 s bound, continue to NFR"*. FD ✅ approved; BR-107.3's 15 s bound
+  confirmed (the ⚖️ marks replaced).
+- NFR Requirements **skipped**, as for U1–U11. NFR Design plan: `construction/plans/u12-nfr-design-plan.md`, Q1–Q4
+  open. Allocates P-102…, LC-97…, PBT-101… (checked unused).
+- Measured for the plan: the two Spotify API hosts appear in code only in the two door files
+  (`open.spotify.com` in the MusicBrainz client is a parameter sent to MusicBrainz). **Measured** (Node 22.17, this machine): `setTimeout(fn, 2**31)` printed `TimeoutOverflowWarning` and fired after 2 ms, so the wait is computed from the clock on
+  each tick rather than held in a timer.
+
+## 2026-12-17 — U12 NFR Design written (Q1–Q4 all A)
+
+- **Owner**: *"accept all four recommendations and write the NFR design"*: Q1 = A (source scan plus a test per door),
+  Q2 = A (gaps in the history database, migration 9), Q3 = A (suite, then `:3011` by hand, then the live lockout),
+  Q4 = A (the 15 s bound and the other values as constants).
+- **Written**: `nfr-design/nfr-design-patterns.md` (P-102…P-111), `nfr-design/logical-components.md` (LC-97…LC-109,
+  PBT-101…PBT-110). No new dependency.
+- **Found while writing**: `isRateLimited` matches *rate limit* or *429* anywhere in a text, so a denial whose
+  message carried Spotify's free-text reason could be read as a refusal. The design keeps the reason in a field and
+  the message a fixed sentence per mode (P-104, PBT-108). Checked in code: the backup verifier derives known tables
+  from the migrations (`src/backup/verifier.ts`), so migration 9 needs no verifier change.
+- Awaiting approval.
+
+## 2026-12-17 — U12 NFR Design approved; Infrastructure Design plan written
+
+- **Owner**: *"approve the NFR design and continue to infrastructure design"*.
+- **Infrastructure Design plan**: `construction/plans/u12-infrastructure-design-plan.md`, Q1 open (rehearse the first
+  start on `:3011` with Machine 2's data, recommended). No compose change: `spotify-connection.json`'s path derives from
+  `AUTOMATION_STATE_PATH`'s folder (U10 precedent), so existing installs need no new variable.
+- **Measured** (a copy of the local fallback database in the scratchpad; `data/` only read): with migration 9's table
+  and `schema_version` row planted, today's schema-8 code ran `migrate()` → `{"from":9,"to":9,"applied":[]}` and read
+  all 1,639 plays. A rollback to `beta.10` therefore runs, but ignores a pause and records no gaps; the release notes
+  will say so.
+
+## 2026-12-18 — U12 Infrastructure Design written (Q1 = A)
+
+- **Owner**: *"rehearse on :3011 with a Machine 2 backup, write the infrastructure design"*.
+- **Written**: `infrastructure-design/infrastructure-design.md` (IN-U12-1…6) and `deployment-architecture.md`.
+- **Decided in writing, for review**: the rehearsal uses `verify:up`'s placeholder credentials with `--poll-ms 5000`,
+  not `--probe-credentials`. Read in `scripts/verify-install.mjs`: the default install gets a placeholder config and an
+  hourly poll; real credentials would poll on Machine 2's Spotify app registration and spend its quota; an hourly poll
+  would make "nothing sent while paused" trivially true. The denial counts (BR-111) make it an observation instead.
+- The Machine 2 archive is the owner's step, at Build & Test. Awaiting approval.
+
+## 2026-12-18 — U12 Infrastructure Design approved; Code Generation plan written; a wrong claim corrected
+
+- **Owner**: *"approve the infrastructure design and continue to code generation"*.
+- ⚠️ **Correction.** The 2026-12-16 entry's heading (*"Lockouts continue at 5 s"*) and my note in the Units Question 9
+  answer (*"Machine 2 has polled at 5 s since 2026-10-30"*) were **written without checking and are wrong**.
+  Measured now: the 5 s change (`157b07c`) exists only on `spotify-request-budget`, which has **never been pushed**;
+  at tag `v1.0.0-beta.10`, `compose.server.yaml` sets `POLL_INTERVAL_MS: 3000` and `src/config.ts` defaults to `3000`.
+  So Machine 2 polls at **3 s** unless its compose file was edited by hand (not known here). The owner's *"even with
+  the longer timeouts"* may refer to that belief or to NFR-17's backoff. Corrected in `unit-of-work-plan.md`,
+  `unit-of-work.md` and `requirements.md` §3.11 (this log keeps the wrong heading; it is append-only).
+- **Code Generation plan** (Part 1): `construction/plans/u12-code-generation-plan.md`, 16 steps, Q1 (branch: push the
+  design branch as a pull request first, recommended) and Q2 (the owner sets `POLL_INTERVAL_MS: 5000` on Machine 2 by
+  hand now, recommended). Awaiting approval.
+
+## 2026-12-18 — U12 Code Generation plan approved (Q1 = A, Q2 = A); design branch pushed
+
+- **Owner**: *"approve the plan, push the branch and open the PR and increase the interval when no listener is active.
+  by 2000ms. You should be able to find the current interval on the docker share (U:/)"*.
+- Q1 = A: `spotify-request-budget` pushed and its pull request opened (design + the 5 s default); code follows on
+  `u12-code-generation` from `main` after the owner merges.
+- Q2 = A: read as raising Machine 2's `POLL_INTERVAL_MS` by 2000 ms (3000 → 5000), applied when nobody is listening.
+  The owner directed the edit on the share; the result is logged below when done.
+
+## 2026-12-18 — Re-correction: Machine 2's compose file already says 5 s; Q2 held for the owner
+
+- PR #36 opened (`spotify-request-budget` → `main`).
+- **Read over the share** (`U:/companion-server/compose.yaml`, read only): `image: …:1.0.0-beta.10`,
+  `POLL_INTERVAL_MS: 5000`, file modified 2026-10-30 20:54. The owner had set 5 s by hand. So the original note (5 s)
+  was right about the configuration and today's correction (3 s) was wrong about Machine 2; it was right only about
+  the release's default. Whether the running container was recreated after the edit (a compose change needs a
+  recreate, not a restart) is **not visible** from the share. Records re-corrected.
+- **Q2 not applied.** The owner asked to *"increase the interval … by 2000ms"* from the current value, which is 5000,
+  so 7000. Held for confirmation because (a) *"when no listener is active"* reads either as *when to apply it* or as
+  *a separate interval only while idle* (#35, not in U12), and (b) 7 s is outside the poll intervals the classifier's
+  property tests generate (1, 3, 5 s, per the 2026-10-30 entry), and skip confirmation's 3 s grace would leave more
+  skips `unconfirmed` (~57% at 7 s, inferred the same way as the ~40% at 5 s, not measured). Nothing on the share was
+  changed.
+
+## 2026-12-18 — Machine 2 poll set to 7 s on the share; U11 Step 17 reopened: request file + DSM task
+
+- **Owner**: *"I need to manually rebuild the project before it's picked up... but you can update the share to make
+  that task trivial."* Read as Q2's option (a). **Done**: Machine 2's `compose.yaml` over the share, one line,
+  `POLL_INTERVAL_MS: 5000` → `7000` (diff checked: the only change; the original kept in the session scratchpad). It
+  takes effect at the owner's next rebuild. ⚠️ 7 s is outside the classifier's tested poll intervals (1, 3, 5 s) and
+  leaves more skips `unconfirmed` (~57%, inferred); raised to the owner before the edit.
+- **Measured** (unauthenticated or read-only, from this PC): SSH 222 and DSM 5000/5001 answer; DSM lists
+  `SYNO.Docker.Project` and `SYNO.Core.TaskScheduler`. The app's port **3443 is closed** on Machine 2's LAN address;
+  `history.db` last written 2026-12-16 11:25 local; **no `history.db.lock`** (held while running, deleted on an orderly
+  stop). So the app is very probably **stopped** since 2026-12-16 (the owner stopped it for the lockout), although the
+  owner believed it running. Not confirmed from inside.
+- ⚠️ **Security-posture fact, surfaced**: this PC's share access reads and writes the whole project folder on Machine 2,
+  including `compose.yaml` and `secrets/app/` (Spotify credentials, session key, OIDC client secret, TLS key). File
+  names were listed; no secret was opened. Anything running as the owner here can change what the next rebuild runs.
+- **Owner, on a deploy pipeline** (start, stop, rebuild, status, logs): chose **a request file on the share, executed
+  by a root task in DSM Task Scheduler** (recommended) over the October design (SSH forced command, IN-U11-8, never
+  built: non-administrator SSH on DSM still unverified) and over the DSM Web API (would put a DSM administrator
+  credential on this PC). And **keep the share, with an integrity check**: the root script refuses a `compose.yaml`
+  that differs from a root-owned reference outside the lines it may change.
+- This **amends U11's approved Infrastructure Design (IN-U11-8) and BR-99**: the amendment is written for approval
+  after a read-only probe. The probe script is given to the owner to paste into a one-time root task; it is **not**
+  stored on the share, because a root task running a file this PC can write would give anything on this PC root on
+  Machine 2. Branch `u11-deploy-path`, stacked on `spotify-request-budget` (PR #36), as both append here.
+
+## 2026-12-18 — Machine 2 probe results; IN-U11-8 and BR-99 amendment written
+
+- **Owner**: *"scheduled tasks can run down to 'every minute', Probe has been run."*
+- **Measured** (the read-only probe, run once as root from Task Scheduler; output read over the share and deleted):
+  DSM 7.2.2-72806 Update 11; `docker` 24.0.2 (API 1.43); Compose v2.20.1 as `docker compose` and `docker-compose`;
+  container `spotify-companion` **`Exited (0) 2 days ago`** on `…:1.0.0-beta.10` (confirms the app is stopped);
+  Compose labels: project `spotify-companion`, working directory and file in the project folder (the project
+  Container Manager shows); the project folder is owned by the owner's DSM administrator account with ACLs.
+- ⚠️ **The running container had `POLL_INTERVAL_MS=3000`.** The owner's 2026-10-30 edit to 5000 was never applied (no
+  rebuild after it). So Machine 2 polled at **3 s** throughout, including the lockouts; this morning's correction was
+  right about the running app, and the "re-correction" was right only about the file. The 7 s now in the file applies
+  at the next recreate.
+- **Written for approval**: BR-99 amended (one-line requests: `status`, `logs`, `stop`, `start`, `recreate`,
+  `deploy <version>`; the compose check against a root-only reference; in-place edits keep the owner's ACL; one at a
+  time; health reported; an agent changes the live deployment only when the owner asks) and IN-U11-8 amended (drop
+  folder, a root task every minute with its script pasted into DSM, the reference in a root-only `@` folder, an
+  unscheduled *accept compose* task, `npm run deploy:remote`). The first approved texts are kept in `<details>`.
+
+## 2026-12-18 — IN-U11-8 / BR-99 amendment approved; the deploy path built
+
+- **Owner**: *"approve the amendment and build the pipeline"*.
+- **Built** on `u11-deploy-path`: `scripts/machine2/deploy-task.sh` (the root task, pasted into DSM: `parse_request`,
+  the compose check, the six verbs, result and history files, a lock in the root-only folder, no symlink followed or
+  written through, a refused request never echoed), `scripts/machine2/accept-compose.sh` (unscheduled, run by the
+  owner), `scripts/remote-deploy.mjs` / `npm run deploy:remote` (`--plan` is smoke's safe mode), INSTALL-SERVER **N8**,
+  a CLAUDE.md command line.
+- **Tests**: `test/deployTask.test.ts`, 15, through `sh` with a recording fake `docker`: every accepted request form
+  and 27 refused ones; compose differences (an added root mount, a changed port binding, a removed line, an appended
+  `privileged`, another image, `latest`, poll values out of range or quoted); whole runs (status; refusal; deploy
+  rewriting only the image line in place and accepting the reference; tampered compose refused for start, recreate
+  and deploy with nothing started; recreate with `--force-recreate`; no reference; the lock; planted symlinks).
+  **Positive controls run**: the compose check disabled → 2 failures; the character check removed → 1 failure; the
+  awk equality always true → 2 failures; each restored byte-identical. `npm run verify` green (2,007 pass).
+- Changed while building: the drop folder is created over the share, not by the root task (a root-created folder may
+  not be writable over the share; DSM ACL inheritance unverified); the compose comparison uses `awk` only, since
+  `cmp` on DSM is unverified. **Not yet verified on Machine 2**: the whole task (first run), whether the `@` folder is
+  hidden from the share and survives a DSM update.
+
+## 2026-12-18 — DSM's script box holds 8,192 characters; the deploy task trimmed to fit
+
+- **Owner**, pasting `deploy-task.sh` into Task Scheduler: *"some of your settings are invalid" "Maximum length of this
+  field is 8192"*. Measured: the file was 10,838 characters; its code alone 7,142.
+- **Changed**: the long comments removed from `deploy-task.sh` (their content is in BR-99, IN-U11-8 and INSTALL-SERVER
+  N8); a 4-line ASCII header kept. Now **7,570 characters, ASCII, 190 lines** (7,760 even if each line break counted
+  twice). `accept-compose.sh` lost a non-ASCII warning sign. Code unchanged; tests unchanged and green.
+- **Guard added**: `test/deployTask.test.ts` fails if either script exceeds 7,800 characters, contains non-ASCII, or
+  would exceed 8,192 with CRLF line breaks; positive control included. It caught the warning sign in
+  `accept-compose.sh` on its first run.
+
+## 2026-12-18 — First runs on Machine 2; one shared result file read stale over SMB; answers now per request
+
+- **Owner**: both DSM tasks created; *accept compose* run. First `status` answered at 19:07:01Z: container `exited`,
+  last health `unhealthy`, image `1.0.0-beta.10`, `poll_ms=3000`. `logs` answered at 19:15:02Z (last lines: several
+  restarts by SIGTERM, two `503 Turnstile Unavailable` from Spotify on startup). `/volume1/@companion-deploy` is not
+  visible over the share (`ls` from this PC: no such file).
+- **Found**: the task answered every request within a minute, but the helper never saw the answers. Measured: while
+  one process here polled `deploy/result` every 5 s, every process on this PC (fresh `node`) read the previous answer
+  for minutes after the NAS replaced the file (19:27:42–19:29:23, answer written 19:28:02). Once, with the request
+  written by another program, a poller did see the change within 15 s, so it is intermittent; the mechanism (SMB
+  handle or lease caching against a file replaced locally on the NAS) is **inferred, not measured**.
+- **Changed**: the task writes each answer to `deploy/result.<id>` (a name this PC has never opened), plain
+  `deploy/result` only when no id could be read, and sweeps `result.*` regular files older than a day. The helper
+  waits for `result.<id>`, prints it and deletes it. BR-99.5, IN-U11-8 and INSTALL-SERVER N8 updated. The script is
+  7,766 characters: the owner pastes it again.
+- **Tests**: one added (answer in `result.<id>`, nothing in `result`, a day-old answer swept, a recent one kept).
+  **Positive controls run**: sweep removed → 1 failure; the shared name restored → 6 failures; restored
+  byte-identical. `npm run verify` green (2,011 pass, 1 skipped: symlinks on Windows). **Not yet verified**: that the
+  new naming is read fresh on this PC (after the re-paste).
+- **Verified after the re-paste** (19:40:18Z): `npm run deploy:remote -- status` was answered at 19:41:01Z and printed
+  by the helper at 19:41:03Z, exit 0; `result.<id>` deleted after printing. The old shared `result` file is left over
+  from the previous version and is harmless.

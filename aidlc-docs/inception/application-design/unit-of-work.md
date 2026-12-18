@@ -40,7 +40,8 @@ tractable units while still shipping as one runnable checkpoint.
 | **U9** | 5 | Connector Upgrade & Publishable Image | Dependency & release | The connector on its MIT-licensed commit with every upstream change accounted for on `:3011`, **+ a release tag publishes the image** and README *App only* walked (declared 2026-10-18) |
 | **U10** | 5 | Data Safety | Feature | An update never loses a user's history (automatic backups, App-only `update`), a second writer cannot open a database, developer runs use their own data, snapshots run and report truthfully (declared 2026-10-18) |
 | **U11** | 5 | Off-machine Deployment | Deployment | Reachable and fully working from a second machine, **deployed by following U8's install routine** |
-| **U12** | 5 | Team Operations | Process | Two contributors work in parallel units through reviewed PRs **with no conflict in the AI-DLC records** (declared 2026-10-12) |
+| **U12** | 5 | Spotify Request Budget | Feature | The Spotify connection can be paused and resumed without stopping the container, a refusal with a wait pauses until Spotify's time, and a pause is recorded as a gap, **+ live on Machine 2** (declared 2026-12-16) |
+| **U13** | 5 | Team Operations | Process | Two contributors work in parallel units through reviewed PRs **with no conflict in the AI-DLC records** (declared 2026-10-12) |
 
 ⚠️ **Phase 5's units were renumbered on 2026-10-07** to match build order (Units Question 5a = A). Old → new:
 U8 → **U7**, U9 → **U8**, U7 → **U9**. `audit.md` entries written before that date use the old numbers.
@@ -53,6 +54,10 @@ NAS unit's carried questions keep their labels **U9-a…c** as they were asked.
 ⚠️ **And again later on 2026-10-18** (Units Question 8 = A): **U10 Data Safety** was inserted after U9. Off-machine
 Deployment **U10 → U11**, Team Operations **U11 → U12**. **U9's own records** (written earlier that day) say "U10" for
 the NAS; read it as U11.
+
+⚠️ **And again on 2026-12-16** (Units Question 9 = A): **U12 Spotify Request Budget** was inserted, built next.
+Team Operations **U12 → U13**. Records written before that date (`audit.md`, the U10 and U11 plans, NFR-35's history)
+say "U12" for Team Operations; read it as U13.
 
 ---
 
@@ -372,10 +377,27 @@ reachable off-machine before Question 11 is decided.
 
 ---
 
-## U12 — Team Operations *(Phase 5)* — declared 2026-10-12, NOT YET DESIGNED
+## U12 — Spotify Request Budget *(Phase 5)* — declared 2026-12-16, NOT YET DESIGNED
+
+**Purpose**: stop the app's Spotify traffic without stopping the app. Spotify has locked the app out for hours at a
+time (`QUOTA_EXCEEDED`, 2026-10-23 and 2026-10-29), and lockouts continue (owner, 2026-12-16; Machine 2's compose file sets **5 s** by hand since 2026-10-30, read over the share
+2026-12-18; the release itself defaults to 3 s); the
+only remedy has been stopping the container, which also stops the page, Settings, Diagnostics and the backups.
+
+**Requirements**: **FR-83** a manual pause and resume, through one gate every Spotify request passes · **FR-84**
+Spotify's reason and wait (#29): a refusal pauses automatically until `Retry-After`, the button overrides · **FR-85**
+a pause recorded as a gap in observation. From Requirements Questions 38–40 (issues #29, #30).
+
+**Depends on**: U0 (the poll, the connector, the Web API client), U1 (history, which records the gap), U5 (a skip is a
+Spotify request the gate must stop). **Not** a dependency of U11; built alongside U11's Step 17. **Not in it**:
+idle and client-aware polling (issue #35). **Stories**: to be settled in its FD.
+
+---
+
+## U13 — Team Operations *(Phase 5)* — declared 2026-10-12, NOT YET DESIGNED *(was U12 until 2026-12-16)*
 
 **Purpose**: several developers can work **at the same time** — on issues, in parallel units, through reviewed PRs —
-without colliding in the project's records. U8 gets a second person to *install and open one PR*; U12 makes a team
+without colliding in the project's records. U8 gets a second person to *install and open one PR*; U13 makes a team
 **work**. Added by Units **Question 6 = A** after the user found no issue tracking or multi-developer coordination in
 Phase 5 (2026-10-12).
 

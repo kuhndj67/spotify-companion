@@ -59,7 +59,7 @@ services:
       # It is opt-in rather than inferred from being in a container, so it stays visible here
       # rather than switching on silently. The host deployment keeps the strict check.
       TRUST_PUBLISHED_PORT: "true"
-      POLL_INTERVAL_MS: 3000
+      POLL_INTERVAL_MS: 5000
       # Shared with the MCP server: `npm run auth` writes it, the MCP server refreshes it, the app reads it (and
       # writes it only from Settings, through CredentialsWriter). U9 (BR-69.4): inside the ./secrets/app DIRECTORY mount,
       # where a temp-then-rename write works. The app passes this same path to the connector when it spawns it.

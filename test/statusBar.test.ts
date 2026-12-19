@@ -502,3 +502,96 @@ describe('⭐ the bar with automation present', () => {
     assert.equal(bar.indicators[4]!.level, 'halted');
   });
 });
+
+// ── U12 Step 14 (BR-110; frontend-components.md §1–§3) ─────────────────────────────────────────────────────────────
+
+describe('U12: the Spotify indicator for each mode (frontend §1)', async () => {
+  const { connectionActions, connectionStatusSource, localTimeMark, LOCAL_TIME_MARK, PAUSED_GLYPH, statusIndicator } = await import('../src/ui/statusBar.js');
+  type View = import('../src/spotify/connection.js').ConnectionView;
+  const NOW = Date.parse('2026-12-18T14:02:00.000Z');
+  const UNTIL = '2026-12-18T15:34:00.000Z';
+  const base: View = { mode: 'running', since: null, until: null, reason: null, saved: true, stayPausedAfterWait: false };
+  const at = (view: Partial<View>, snapshotError: string | null = null) =>
+    spotifyIndicator({ hasSnapshot: true, snapshotError, connection: { view: { ...base, ...view }, nowMs: NOW } });
+  const mark = localTimeMark;
+
+  // Each row of §1: mode, level, glyph, label, sentence (times marked for the browser's zone).
+  const rows: [string, Partial<View>, string, string, string, string][] = [
+    ['running', {}, 'ok', '●', 'Spotify', 'The last poll succeeded.'],
+    ['paused', { mode: 'paused', since: '2026-12-18T14:02:00.000Z' }, 'warn', PAUSED_GLYPH, 'Spotify paused',
+      `Paused by you since ${mark('2026-12-18T14:02:00.000Z')}. Nothing is being recorded.`],
+    ['paused + wait', { mode: 'paused', since: '2026-12-18T14:00:00.000Z', until: UNTIL, reason: 'QUOTA_EXCEEDED', stayPausedAfterWait: true },
+      'warn', PAUSED_GLYPH, 'Spotify paused', `Paused by you. Spotify's own wait ends at ${mark(UNTIL)} (quota exceeded); the app stays paused after it.`],
+    ['waiting', { mode: 'waiting', since: '2026-12-18T14:00:00.000Z', until: UNTIL, reason: 'QUOTA_EXCEEDED' }, 'warn', PAUSED_GLYPH,
+      'Spotify waiting', `Spotify quota exceeded; waiting until ${mark(UNTIL)} (1 h 32 min). Nothing is being recorded.`],
+    ['trial', { mode: 'trial', since: '2026-12-18T14:00:00.000Z' }, 'warn', PAUSED_GLYPH, 'Spotify', "Spotify's wait has ended; trying once."],
+    ['unreadable', { mode: 'unreadable' }, 'warn', PAUSED_GLYPH, 'Spotify paused', 'Paused: the pause file could not be read. Resume rewrites it.'],
+    ['unsaved (waiting)', { mode: 'waiting', until: UNTIL, saved: false }, 'warn', PAUSED_GLYPH, 'Spotify paused',
+      `Spotify refused requests; waiting until ${mark(UNTIL)} (1 h 32 min). Nothing is being recorded. Not saved: a restart would resume.`],
+  ];
+  for (const [name, view, level, glyph, label, detail] of rows) {
+    it(`${name}: ${level} ${glyph} "${label}"`, () => {
+      const i = at(view);
+      assert.deepEqual([i.level, i.glyph, i.label, i.detail], [level, glyph, label, detail]);
+      assert.equal(i.key, 'spotify', 'one key for every label, so the open detail survives a Pause');
+    });
+  }
+
+  it('the paused glyph is distinct from every level glyph (colour is never the only channel)', () => {
+    for (const level of ['ok', 'warn', 'fail', 'unknown'] as const) {
+      assert.notEqual(PAUSED_GLYPH, spotifyIndicator({ hasSnapshot: level !== 'unknown', snapshotError: level === 'fail' ? 'x' : null }).glyph);
+    }
+    assert.notEqual(PAUSED_GLYPH, '◐');
+  });
+
+  it('fail stays for real errors while running; in trial a failed try is said after the sentence', () => {
+    assert.equal(at({}, 'Could not reach the Spotify MCP server.').level, 'fail');
+    assert.equal(at({}, 'x').key, 'spotify');
+    const trial = at({ mode: 'trial' }, 'Could not reach the Spotify MCP server.');
+    assert.equal(trial.level, 'warn');
+    assert.match(trial.detail, /trying once\. The last try failed: Could not reach/);
+  });
+
+  it('without a connection the indicator is as before U12: no key, no buttons', () => {
+    const i = spotifyIndicator({ hasSnapshot: true, snapshotError: null });
+    assert.equal(i.key, undefined);
+    assert.equal(i.actions, undefined);
+  });
+
+  // §2: the label says what will happen.
+  for (const [name, view, labels, note] of [
+    ['running', {}, ['pause:Pause Spotify'], undefined],
+    ['paused', { mode: 'paused' }, ['resume:Resume Spotify'], undefined],
+    ['unreadable', { mode: 'unreadable' }, ['resume:Resume Spotify'], undefined],
+    ['paused + wait', { mode: 'paused', until: UNTIL, stayPausedAfterWait: true }, ['resume:Resume now'], undefined],
+    ['waiting', { mode: 'waiting', until: UNTIL }, ['resume:Resume now', 'pause:Stay paused after the wait'], 'Another refusal starts a new wait.'],
+    ['trial', { mode: 'trial' }, ['resume:Resume now', 'pause:Stay paused after the wait'], 'Another refusal starts a new wait.'],
+  ] as [string, Partial<View>, string[], string | undefined][]) {
+    it(`buttons, ${name}: ${labels.join(' · ')}`, () => {
+      const i = at(view);
+      assert.deepEqual(i.actions?.map((a) => `${a.action}:${a.label}`), labels);
+      assert.equal(i.note, note);
+      assert.deepEqual(connectionActions({ ...base, ...view }).actions.map((a) => `${a.action}:${a.label}`), labels);
+    });
+  }
+
+  it('the Status light (§3): warn with the same sentence while closed; nothing while running', () => {
+    assert.equal(connectionStatusSource(base, NOW), null);
+    const view: View = { ...base, mode: 'paused', since: '2026-12-18T14:02:00.000Z' };
+    const source = connectionStatusSource(view, NOW)!;
+    assert.equal(source.level, 'warn');
+    assert.equal(source.sentence, at(view).detail);
+    const light = statusIndicator([source]);
+    assert.equal(light.level, 'warn');
+    assert.match(light.detail, /Nothing is being recorded\./);
+  });
+
+  it("public/app.js replaces the same time mark statusBar.ts writes", () => {
+    const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+    const declared = /const LOCAL_TIME_MARK = (\/.+\/g);/.exec(app);
+    assert.ok(declared, 'app.js no longer declares LOCAL_TIME_MARK');
+    assert.equal(declared[1], LOCAL_TIME_MARK.toString(), 'the two patterns differ');
+    const text = `since ${localTimeMark('2026-12-18T14:02:00.000Z')}.`;
+    assert.deepEqual([...text.matchAll(new RegExp(LOCAL_TIME_MARK.source, 'g'))].map((m) => m[1]), ['2026-12-18T14:02:00.000Z']);
+  });
+});

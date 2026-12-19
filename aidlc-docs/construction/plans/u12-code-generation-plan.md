@@ -227,12 +227,30 @@ Each step lists what it builds, its tests, and the design it implements. Paths a
 
 ### Part E — Screen and documents
 
-- [ ] **Step 14 — Indicator, Status light, buttons** (LC-108 part): `spotifyIndicator` for `PauseView` (level,
+- [x] **Step 14 — Indicator, Status light, buttons** (LC-108 part): `spotifyIndicator` for `PauseView` (level,
   glyph, sentence), the Status source, `public/app.js` buttons in the detail with `aria-live`, `styles.css`. Tests in
   `statusBar` for every row of `frontend-components.md` §1. **Checked by hand in light and dark** on the `:3011`
   candidate (`npm run verify:up -- --candidate`, placeholder credentials), **not** a host run: `npm start` reads the
   real `secrets/app` and would poll Machine 2's Spotify app registration. The screen is driven by pausing and
   resuming; `verify:down` afterwards. *BR-110, frontend §1–§4.*
+  Done 2026-12-18. `statusBar.ts`: `spotifyIndicator` takes the gate's view and clock; closed modes are `warn` with
+  `PAUSED_GLYPH` (⏸) and §1's labels and sentences; running keeps its poll levels (`fail` stays for real errors; in
+  `trial` a failed try follows the sentence); `connectionActions` gives §2's buttons; `connectionStatusSource` feeds
+  the Status light at `warn` (§3). Two additions to `Indicator`: `key` (the Spotify label changes with the mode, and
+  the page kept a detail open by label, so a Pause would have closed it) and `actions`/`note`. Times are written as
+  `localTimeMark(iso)` and `public/app.js` shows them in the reader's zone (a test holds the two patterns equal).
+  `server.ts` re-broadcasts the held snapshot on every mode change, so a click repaints at once with no request. The
+  page paints the buttons (disabled in flight, the route's sentence on failure, `aria-live="polite"`), and a paused
+  snapshot reads *"Spotify paused: nothing is being recorded"* instead of falling through to *"Nothing playing"*.
+  Tests: every §1 row, every §2 row, §3, the glyph, the mark; contrast of the new text (`statusBarContrast`). 8
+  mutations caught. **Checked by hand on the `:3011` candidate** (placeholder credentials, `--poll-ms 5000`), light and
+  dark: running → Pause (repaint < 1 s, detail stayed open, local time) → a planted waiting file and a restart of the
+  candidate only (*waiting*, both buttons and the note; no poll in its log) → *Stay paused after the wait* → *Resume
+  now* (polling resumed; no catch-up, the try failed). Two defects found **only** by hand, both fixed: the main
+  panel showed *Nothing playing* for a paused snapshot; and keyboard focus was lost on every tick (the bar is rebuilt
+  each tick), so a keyboard user could not reach *Pause Spotify*: focus now returns to the same control, or to the
+  indicator when that control is gone or disabled. `verify:down` proved the live container unchanged each time.
+
 - [ ] **Step 15 — Documents**: what `state/` holds (INSTALL-APP, INSTALL-SERVER, INSTALL-DEV, compose comments),
   CONTRIBUTING's lockout section (*pause instead of stopping the container*), README's feature list if it names
   controls; `requirements.md` FR-83…85 status. `test/docs.test.ts` green.

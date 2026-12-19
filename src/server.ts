@@ -49,6 +49,7 @@ import {
   updateIndicator,
   type Indicator,
   type StatusSource,
+  connectionStatusSource,
 } from './ui/statusBar.js';
 import type { AutomationIndicatorState } from './ui/statusBar.js';
 import { SqliteHistoryRepository } from './history/SqliteHistoryRepository.js';
@@ -1449,6 +1450,8 @@ function statusIndicators(snapshot: Snapshot): StatusIndicators {
     spotify: spotifyIndicator({
       hasSnapshot: true,
       snapshotError: 'error' in snapshot ? String(snapshot.error) : null,
+      // U12 (BR-110.1): the mode, its sentence and the Pause/Resume buttons, read from the gate at this tick.
+      connection: { view: spotifyGate.view(), nowMs: Date.now() },
     }),
     // Owner, 2026-10-23: the bar shows labels only; every detail appears on click, none persistently.
     automation: automationIndicator(automationIndicatorState()),
@@ -1483,6 +1486,9 @@ function statusSources(): StatusSource[] {
   if (backups && backups.level !== 'off') sources.push({ level: backups.level, sentence: backups.detail });
   const reminder = backupReminder.verdict();
   if (reminder.level !== 'off') sources.push({ level: reminder.level, sentence: reminder.detail });
+  // U12 (BR-110.2): a closed Spotify connection records nothing; the Status light says so at warn.
+  const connection = connectionStatusSource(spotifyGate.view(), Date.now());
+  if (connection !== null) sources.push(connection);
   return sources;
 }
 
@@ -1551,6 +1557,9 @@ wss.on('connection', (ws) => {
 });
 
 nowPlaying.on('tick', broadcast);
+// U12: a Pause or Resume repaints every open page at once (the status bar is re-derived from the gate as it is
+// decorated), rather than at the next tick. No request: the snapshot is the one already held.
+spotifyGate.onModeChange(() => broadcast(nowPlaying.current));
 
 // Label resolution for the panel. On the tick rather than on play start, because enrichment --
 // and therefore the ISRC -- lands a moment after a track begins. Guarded so it runs once per

@@ -28,6 +28,13 @@ writeFileSync(
 process.env.SPOTIFY_CONFIG_PATH = configPath;
 
 const { SpotifyWebApiClient, SpotifyApiError } = await import('../src/spotify/webApiClient.js');
+const { SpotifyGate, SpotifyPausedError } = await import('../src/spotify/SpotifyGate.js');
+const { RUNNING_STATE, waitFrom } = await import('../src/spotify/connection.js');
+type DoorGate = import('../src/spotify/SpotifyGate.js').DoorGate;
+
+/** U12: a gate that admits everything and records refusals, for the tests that predate the gate. */
+const refusals: { status: number; retryAfter: string | null; body: string | null }[] = [];
+const OPEN_GATE: DoorGate = { admit: () => {}, reportRefusal: (r) => { refusals.push(r); } };
 
 interface StubCall {
   url: string;
@@ -73,7 +80,7 @@ after(() => rmSync(scratch, { recursive: true, force: true }));
 describe('SpotifyWebApiClient', () => {
   it('exchanges the refresh token for an access token', async () => {
     stubFetch(() => tokenResponse('access-1'));
-    const client = new SpotifyWebApiClient();
+    const client = new SpotifyWebApiClient(OPEN_GATE);
 
     assert.equal(await client.getAccessToken(), 'access-1');
 
@@ -87,18 +94,18 @@ describe('SpotifyWebApiClient', () => {
 
   it('caches the access token instead of refreshing on every call', async () => {
     stubFetch((call) => (isTokenCall(call) ? tokenResponse() : jsonResponse({ ok: true })));
-    const client = new SpotifyWebApiClient();
+    const client = new SpotifyWebApiClient(OPEN_GATE);
 
-    await client.get('/me');
-    await client.get('/me');
-    await client.get('/me');
+    await client.get('/me', 'diagnostics');
+    await client.get('/me', 'diagnostics');
+    await client.get('/me', 'diagnostics');
 
     assert.equal(calls.filter(isTokenCall).length, 1, 'should refresh exactly once');
   });
 
   it('shares a single refresh between concurrent callers', async () => {
     stubFetch(() => tokenResponse());
-    const client = new SpotifyWebApiClient();
+    const client = new SpotifyWebApiClient(OPEN_GATE);
 
     await Promise.all([client.getAccessToken(), client.getAccessToken(), client.getAccessToken()]);
 
@@ -113,8 +120,8 @@ describe('SpotifyWebApiClient', () => {
       return apiCalls === 1 ? jsonResponse({}, 401) : jsonResponse({ recovered: true });
     });
 
-    const client = new SpotifyWebApiClient();
-    const result = await client.get<{ recovered: boolean }>('/me');
+    const client = new SpotifyWebApiClient(OPEN_GATE);
+    const result = await client.get<{ recovered: boolean }>('/me', 'diagnostics');
 
     assert.deepEqual(result, { recovered: true });
     assert.equal(calls.filter(isTokenCall).length, 2, 'should have refreshed after the 401');
@@ -129,8 +136,8 @@ describe('SpotifyWebApiClient', () => {
       return jsonResponse({}, 401);
     });
 
-    const client = new SpotifyWebApiClient();
-    await assert.rejects(() => client.get('/me'), SpotifyApiError);
+    const client = new SpotifyWebApiClient(OPEN_GATE);
+    await assert.rejects(() => client.get('/me', 'diagnostics'), SpotifyApiError);
     assert.equal(apiCalls, 2, 'should stop after one retry');
   });
 
@@ -138,16 +145,16 @@ describe('SpotifyWebApiClient', () => {
     stubFetch((call) =>
       isTokenCall(call) ? tokenResponse() : new Response(null, { status: 404 }),
     );
-    const client = new SpotifyWebApiClient();
-    assert.equal(await client.get('/tracks/missing'), null);
+    const client = new SpotifyWebApiClient(OPEN_GATE);
+    assert.equal(await client.get('/tracks/missing', 'diagnostics'), null);
   });
 
   it('surfaces a scope hint on 403', async () => {
     stubFetch((call) => (isTokenCall(call) ? tokenResponse() : jsonResponse({}, 403)));
-    const client = new SpotifyWebApiClient();
+    const client = new SpotifyWebApiClient(OPEN_GATE);
 
     await assert.rejects(
-      () => client.get('/me/following/contains'),
+      () => client.get('/me/following/contains', 'diagnostics'),
       (error: Error) => {
         assert.match(error.message, /scope/i, 'should hint at a missing scope');
         assert.equal((error as InstanceType<typeof SpotifyApiError>).status, 403);
@@ -162,10 +169,10 @@ describe('SpotifyWebApiClient', () => {
         ? tokenResponse()
         : new Response('{}', { status: 429, headers: { 'retry-after': '30' } }),
     );
-    const client = new SpotifyWebApiClient();
+    const client = new SpotifyWebApiClient(OPEN_GATE);
 
     await assert.rejects(
-      () => client.get('/me'),
+      () => client.get('/me', 'diagnostics'),
       (error: Error) => {
         assert.match(error.message, /30/);
         assert.match(error.message, /rate limit/i);
@@ -176,7 +183,7 @@ describe('SpotifyWebApiClient', () => {
 
   it('tells the user to re-authenticate when the refresh token is dead', async () => {
     stubFetch(() => jsonResponse({ error: 'invalid_grant' }, 400));
-    const client = new SpotifyWebApiClient();
+    const client = new SpotifyWebApiClient(OPEN_GATE);
 
     await assert.rejects(
       () => client.getAccessToken(),
@@ -189,9 +196,9 @@ describe('SpotifyWebApiClient', () => {
 
   it('appends query parameters to the request URL', async () => {
     stubFetch((call) => (isTokenCall(call) ? tokenResponse() : jsonResponse([true])));
-    const client = new SpotifyWebApiClient();
+    const client = new SpotifyWebApiClient(OPEN_GATE);
 
-    await client.get('/me/following', { type: 'artist', limit: '50' });
+    await client.get('/me/following', 'enrichment', { type: 'artist', limit: '50' });
 
     const apiCall = calls.find((call) => !isTokenCall(call));
     assert.match(apiCall!.url, /type=artist/);
@@ -200,9 +207,9 @@ describe('SpotifyWebApiClient', () => {
 
   it('sends the access token as a bearer credential', async () => {
     stubFetch((call) => (isTokenCall(call) ? tokenResponse('tok-abc') : jsonResponse({})));
-    const client = new SpotifyWebApiClient();
+    const client = new SpotifyWebApiClient(OPEN_GATE);
 
-    await client.get('/me');
+    await client.get('/me', 'diagnostics');
 
     const apiCall = calls.find((call) => !isTokenCall(call));
     const headers = apiCall!.init?.headers as Record<string, string>;
@@ -236,7 +243,7 @@ describe('SpotifyWebApiClient — credential file problems', () => {
 
   it('names the auth command when the config file is absent', async () => {
     await withConfigContents(null, async () => {
-      const client = new SpotifyWebApiClient();
+      const client = new SpotifyWebApiClient(OPEN_GATE);
       await assert.rejects(() => client.getAccessToken(), /npm run auth/);
       assert.equal(calls.length, 0, 'must not attempt a network call without credentials');
     });
@@ -244,7 +251,7 @@ describe('SpotifyWebApiClient — credential file problems', () => {
 
   it('names the missing fields when the config is incomplete', async () => {
     await withConfigContents(JSON.stringify({ clientId: 'only-this' }), async () => {
-      const client = new SpotifyWebApiClient();
+      const client = new SpotifyWebApiClient(OPEN_GATE);
       await assert.rejects(
         () => client.getAccessToken(),
         (error: Error) => {
@@ -254,5 +261,82 @@ describe('SpotifyWebApiClient — credential file problems', () => {
         },
       );
     });
+  });
+});
+
+// ─── U12: door 2 (LC-100; BR-100.2, BR-103.2; P-103) ─────────────────────────────────────────────────────────────
+
+describe('door 2: the gate is asked immediately before every request', () => {
+  const DENY: DoorGate = {
+    admit: (door, purpose) => { throw new SpotifyPausedError('paused', door, purpose, null); },
+    reportRefusal: () => { assert.fail('a denied client cannot have received a refusal'); },
+  };
+
+  it('🔴 a denying gate: get and the token refresh send NOTHING and throw SpotifyPausedError', async () => {
+    stubFetch(() => assert.fail('nothing may be sent while the gate is closed'));
+    const client = new SpotifyWebApiClient(DENY);
+    await assert.rejects(() => client.get('/me/tracks', 'liked-set'), SpotifyPausedError);
+    await assert.rejects(() => client.getAccessToken(), SpotifyPausedError);
+    await assert.rejects(() => client.get('/tracks/x', 'enrichment'), (e) => !(e instanceof SpotifyApiError));
+    assert.equal(calls.length, 0);
+  });
+
+  it('🔴 a cached token does not let a request past a closed gate', async () => {
+    stubFetch((call) => (isTokenCall(call) ? tokenResponse() : jsonResponse({ ok: true })));
+    let open = true;
+    const gate: DoorGate = {
+      admit: (door, purpose) => { if (!open) throw new SpotifyPausedError('paused', door, purpose, null); },
+      reportRefusal: () => {},
+    };
+    const client = new SpotifyWebApiClient(gate);
+    await client.get('/me', 'diagnostics');
+    const sent = calls.length;
+    open = false;
+    await assert.rejects(() => client.get('/me', 'diagnostics'), SpotifyPausedError);
+    assert.equal(calls.length, sent, 'the token was cached; the request itself must still ask');
+  });
+
+  it('a 429 with Retry-After is reported to the gate, with its body, before the client throws', async () => {
+    refusals.length = 0;
+    const body = '{"error":{"status":429,"message":"API rate limit exceeded","reason":"QUOTA_EXCEEDED"}}';
+    stubFetch((call) => (isTokenCall(call) ? tokenResponse() : new Response(body, { status: 429, headers: { 'Retry-After': '5400' } })));
+    const client = new SpotifyWebApiClient(OPEN_GATE);
+    await assert.rejects(() => client.get('/me', 'diagnostics'), (e) => e instanceof SpotifyApiError && e.status === 429);
+    assert.deepEqual(refusals, [{ status: 429, retryAfter: '5400', body }]);
+  });
+
+  it('with the real gate: the 429 starts Spotify\'s wait, and the next request sends nothing', async () => {
+    stubFetch((call) => (isTokenCall(call) ? tokenResponse() : new Response('{"error":{"reason":"QUOTA_EXCEEDED"}}', { status: 429, headers: { 'Retry-After': '60' } })));
+    const gate = new SpotifyGate({ load: () => ({ source: 'missing', state: RUNNING_STATE }), save: () => ({ ok: true }) }, { log: () => {} });
+    const client = new SpotifyWebApiClient(gate);
+    await assert.rejects(() => client.get('/tracks/a', 'enrichment'), SpotifyApiError);
+    assert.equal(gate.mode(), 'waiting');
+    const sent = calls.length;
+    await assert.rejects(() => client.get('/tracks/b', 'enrichment'), SpotifyPausedError);
+    assert.equal(calls.length, sent);
+  });
+
+  it('readRefusal: the status, Retry-After and body, never thrown and never reported (the gate decides)', async () => {
+    refusals.length = 0;
+    stubFetch((call) => (isTokenCall(call) ? tokenResponse() : new Response('{"reason":"QUOTA_EXCEEDED"}', { status: 429, headers: { 'Retry-After': '5760' } })));
+    const client = new SpotifyWebApiClient(OPEN_GATE);
+    assert.deepEqual(await client.readRefusal(), { status: 429, retryAfter: '5760', body: '{"reason":"QUOTA_EXCEEDED"}' });
+    assert.match(calls.at(-1)!.url, /\/v1\/me\/player\/currently-playing$/);
+    assert.deepEqual(refusals, []);
+    stubFetch(() => { throw new TypeError('fetch failed'); });
+    assert.deepEqual(await new SpotifyWebApiClient(OPEN_GATE).readRefusal(), { error: 'fetch failed' });
+  });
+
+  it('in trial, the reason read may refresh an expired token; any other request may not', async () => {
+    const now = Date.parse('2026-12-18T14:02:00.000Z');
+    const waited = { version: 1 as const, manualPause: null, spotifyWait: waitFrom(now - 5400_000, 5400, 429, 'QUOTA_EXCEEDED', 'read') };
+    const gate = new SpotifyGate({ load: () => ({ source: 'file', state: waited }), save: () => ({ ok: true }) }, { now: () => now, log: () => {} });
+    assert.equal(gate.mode(), 'trial');
+    stubFetch((call) => (isTokenCall(call) ? tokenResponse() : new Response(null, { status: 204 })));
+    await assert.rejects(() => new SpotifyWebApiClient(gate).get('/tracks/x', 'enrichment'), SpotifyPausedError);
+    assert.equal(calls.length, 0);
+    const read = await new SpotifyWebApiClient(gate).readRefusal();
+    assert.deepEqual(read, { status: 204, retryAfter: null, body: '' });
+    assert.equal(calls.filter(isTokenCall).length, 1, 'the refresh went as read-reason');
   });
 });

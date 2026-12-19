@@ -26,6 +26,7 @@
  */
 
 import type { RefusalReason } from './types.js';
+import { SpotifyPausedError, type DoorGate } from '../spotify/SpotifyGate.js';
 
 /**
  * What became of the request, classified by **P-30: did it reach the device?**
@@ -59,17 +60,20 @@ export interface PlayerClient {
 export class SpotifyPlayerClient implements PlayerClient {
   readonly #token: TokenProvider;
   readonly #invalidate: () => void;
+  readonly #gate: DoorGate;
   readonly #fetch: typeof fetch;
 
   /**
    * @param token      returns a bearer token
    * @param invalidate drops the cached token, so the 401 retry asks for a fresh one
+   * @param gate       U12, door 3 (LC-101): asked immediately before the `POST`; a denial is `refused / spotify-paused`
    * @param fetchImpl  injected for tests; a real `POST` to a live device is not something a unit test
    *                   may do, and this is the only module in the project that could
    */
-  constructor(token: TokenProvider, invalidate: () => void, fetchImpl: typeof fetch = fetch) {
+  constructor(token: TokenProvider, invalidate: () => void, gate: DoorGate, fetchImpl: typeof fetch = fetch) {
     this.#token = token;
     this.#invalidate = invalidate;
+    this.#gate = gate;
     this.#fetch = fetchImpl;
   }
 
@@ -89,8 +93,12 @@ export class SpotifyPlayerClient implements PlayerClient {
   async skipToNext(): Promise<SkipOutcome> {
     const url = 'https://api.spotify.com/v1/me/player/next';
 
-    const attempt = async (token: string): Promise<Response> =>
-      this.#fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+    // U12 (P-103): the gate is asked IMMEDIATELY before the POST, inside the same step that starts it, so a pause
+    // pressed while the token was being fetched still stops the request.
+    const attempt = async (token: string): Promise<Response> => {
+      this.#gate.admit('player', 'skip');
+      return this.#fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+    };
 
     let response: Response;
     try {
@@ -107,6 +115,11 @@ export class SpotifyPlayerClient implements PlayerClient {
         response = await attempt(await this.#token());
       }
     } catch (error) {
+      // U12 (BR-100.4): the gate said no, here or in the token refresh behind the provider. Nothing left the app, so
+      // this is a refusal, and it is checked FIRST: as a `failed` it would read as "landing unknown".
+      if (error instanceof SpotifyPausedError) {
+        return { kind: 'refused', reason: 'spotify-paused', detail: `Not sent: the Spotify connection is ${error.mode}` };
+      }
       // Network failure. ⚠️ Did the request arrive? Unknown — so it counts as having landed.
       return { kind: 'failed', detail: describe(error) };
     }
@@ -119,6 +132,12 @@ export class SpotifyPlayerClient implements PlayerClient {
     // conflating them would make the runaway halt's evidence unreadable.
     if (response.status === 429) {
       const retryAfter = response.headers.get('retry-after') ?? 'unknown';
+      // U12 (BR-103.2): Spotify's wait starts for every door. The skip itself is still NOT retried (BR-43.5).
+      this.#gate.reportRefusal({
+        status: 429,
+        retryAfter: response.headers.get('retry-after'),
+        body: await response.clone().text().catch(() => null),
+      });
       return {
         kind: 'refused',
         reason: 'upstream-rate-limited',

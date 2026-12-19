@@ -15,7 +15,7 @@ open it from your other devices after **signing in**. It is the same app and the
 It is still a **single-user** app: one person, one Spotify account, one allowed sign-in account. Reaching it from
 outside your home network is **not** supported and not designed for.
 
-**Availability.** Server mode arrives in **`1.0.0-beta.10`**; the commands below use it. Newer releases are announced
+**Availability.** Server mode arrives in **`1.0.0-beta.10`**; the commands below use **`1.0.0-beta.11`**. Newer releases are announced
 on the [Releases page](https://github.com/kuhndj67/spotify-companion/releases).
 
 **How to use this document.** As the other install guides: do the steps in order; each has a **Purpose**, the
@@ -74,9 +74,9 @@ certificates for nothing else. Done **on your PC**: the CA's key must never be o
 `G:\companion-ca`). Replace `<name>` and `<LAN address>` (see *Two values used throughout*, above), lower case:
 
 ```powershell
-docker run --rm -v "G:\companion-ca:/work" ghcr.io/kuhndj67/spotify-companion:1.0.0-beta.10 certs ca --out /work/ca --dns <name> --ip <LAN address>
-docker run --rm -v "G:\companion-ca:/work" ghcr.io/kuhndj67/spotify-companion:1.0.0-beta.10 certs issue --ca /work/ca --out /work/sso --name sso --dns <name> --ip <LAN address>
-docker run --rm -v "G:\companion-ca:/work" ghcr.io/kuhndj67/spotify-companion:1.0.0-beta.10 certs issue --ca /work/ca --out /work/app --name server --dns <name> --ip <LAN address>
+docker run --rm -v "G:\companion-ca:/work" ghcr.io/kuhndj67/spotify-companion:1.0.0-beta.11 certs ca --out /work/ca --dns <name> --ip <LAN address>
+docker run --rm -v "G:\companion-ca:/work" ghcr.io/kuhndj67/spotify-companion:1.0.0-beta.11 certs issue --ca /work/ca --out /work/sso --name sso --dns <name> --ip <LAN address>
+docker run --rm -v "G:\companion-ca:/work" ghcr.io/kuhndj67/spotify-companion:1.0.0-beta.11 certs issue --ca /work/ca --out /work/app --name server --dns <name> --ip <LAN address>
 ```
 
 From a source checkout the same tool is `npm run certs -- ca …`. ⚠️ In **Windows PowerShell**, write the `--` as
@@ -190,7 +190,7 @@ into it, and run `setup` there (`${PWD}` is the folder you are in):
 ```powershell
 mkdir D:\companion-server
 cd D:\companion-server
-docker run --rm -v "${PWD}:/work" ghcr.io/kuhndj67/spotify-companion:1.0.0-beta.10 setup --server
+docker run --rm -v "${PWD}:/work" ghcr.io/kuhndj67/spotify-companion:1.0.0-beta.11 setup --server
 ```
 
 Then, in the new `compose.yaml`, replace every `<placeholder>` on a setting line (the comments mention them too;
@@ -400,6 +400,11 @@ the server records.
 - **Backups**: the app keeps its own in `./data/backups/` (see [`INSTALL-APP.md`](INSTALL-APP.md), *Backups*). Include
   the folder in the host's own backup too (*For Synology*: your NAS backup task). ⚠️ Restore from an archive in
   `./data/backups/`, never from a copied `history.db`: a file copied while the app writes may be inconsistent.
+- **When Spotify locks the app out** (`429`, *quota exceeded*): the app pauses itself until the time Spotify gives, then
+  tries once; the Spotify indicator says so. To stop it talking to Spotify yourself, use **Pause Spotify** in that
+  indicator rather than stopping the container: everything else keeps running, and the history marks the paused time
+  as a gap rather than as silence. The pause is kept in `./state/spotify-connection.json`, so it survives a restart;
+  **Resume** ends it, or Spotify's wait early.
 - **Monitoring**: the container's log (one line per sign-in and sign-out, the problems at startup, and a summary every
   hour while not serving), the container's health status (*unhealthy* while it is not serving), and **Diagnostics**:
   *Access* (the mode, the provider, the certificate's expiry, warning 30 days ahead), *WAL* (fails if the volume

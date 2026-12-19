@@ -35,6 +35,7 @@
  */
 
 import type { Maybe } from '../rules/types.js';
+import { SpotifyPausedError } from '../spotify/SpotifyGate.js';
 
 export interface PlaybackContext {
   readonly contextType: Maybe<string>;
@@ -45,7 +46,7 @@ const ABSENT: PlaybackContext = { contextType: null, contextUri: null };
 
 /** Just enough of the Web API client to ask one question. */
 export interface ContextSource {
-  get<T>(path: string): Promise<T | null>;
+  get<T>(path: string, purpose: 'context'): Promise<T | null>;
 }
 
 interface CurrentlyPlayingResponse {
@@ -90,7 +91,7 @@ export class PlaybackContextCache {
 
     this.#inFlight = (async () => {
       try {
-        const body = await this.#api.get<CurrentlyPlayingResponse>('/me/player/currently-playing');
+        const body = await this.#api.get<CurrentlyPlayingResponse>('/me/player/currently-playing', 'context');
         this.#onRequest?.('ok');
         // ⚠️ A 204 (nothing playing) arrives as `null` from the client, and so does a 404. Both mean
         // *no context*, which is `null` rather than an error — the listener simply is not playing.
@@ -100,6 +101,9 @@ export class PlaybackContextCache {
         };
         this.#trackId = trackId;
       } catch (error) {
+        // U12 (BR-100.4): the gate is closed; nothing was sent. Not a request for M1/M2, not an error to log, and the
+        // track is not marked fetched: the context stays unknown and the next tick in `running` may ask.
+        if (error instanceof SpotifyPausedError) return;
         this.#onRequest?.('error');
         // ⚠️ `null`, and the track is NOT marked as fetched — so the next tick may retry. A failure that
         // poisoned the cache would record `unknown` for the whole play on one transient error.

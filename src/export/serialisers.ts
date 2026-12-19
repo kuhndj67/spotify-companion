@@ -13,7 +13,7 @@
  * the same reason: to turn "how much is missing?" from an assumption into a number.
  */
 
-import type { CoverageStats, PlayRecord } from '../history/types.js';
+import type { CoverageStats, ObservationGapRecord, PlayRecord } from '../history/types.js';
 
 /**
  * The token for absent data. Deliberately not empty, not `null`, not `NA` — something a human
@@ -282,4 +282,44 @@ export function coverageAsCsvComments(coverage: CoverageStats): string {
     `# counted_gaps: ${coverage.countedGaps}`,
     `# note: "${UNKNOWN_TOKEN}" means the value was not known, which is not the same as false or zero`,
   ].join('\n');
+}
+
+/**
+ * Observation gaps as CSV comment lines (BR-108.5): every interval in which the app was not observing
+ * that overlaps the exported range. A play missing from the export inside one of these intervals was
+ * not seen, which is not the same as not played.
+ *
+ * Spotify's reason is free text from a response body: control characters become spaces so it can never
+ * end the comment line and inject a row.
+ */
+export function observationGapsAsCsvComments(gaps: readonly ObservationGapRecord[]): string {
+  const lines = [`# observation_gaps: ${gaps.length}`];
+  for (const gap of gaps) {
+    const parts = [
+      `# observation_gap: ${gap.startedAt} to ${gap.endedAt ?? 'ongoing'}`,
+      `causes=${gap.causes.join('+')}`,
+    ];
+    if (gap.endInferred) parts.push('end_inferred=true');
+    if (gap.spotifyUntil !== null) parts.push(`spotify_until=${oneLine(gap.spotifyUntil)}`);
+    if (gap.spotifyReason !== null) parts.push(`spotify_reason="${oneLine(gap.spotifyReason)}"`);
+    lines.push(parts.join(' '));
+  }
+  return lines.join('\n');
+}
+
+function oneLine(text: string): string {
+  // eslint-disable-next-line no-control-regex
+  return text.replace(/[\u0000-\u001f\u007f]/g, ' ');
+}
+
+/** Observation gaps as the JSON export's `coverage.observationGaps` (BR-108.5). */
+export function observationGapsAsJson(gaps: readonly ObservationGapRecord[]): Record<string, unknown>[] {
+  return gaps.map((gap) => ({
+    started_at: gap.startedAt,
+    ended_at: gap.endedAt,
+    end_inferred: gap.endInferred,
+    causes: [...gap.causes],
+    spotify_reason: gap.spotifyReason,
+    spotify_until: gap.spotifyUntil,
+  }));
 }

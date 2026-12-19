@@ -216,6 +216,16 @@ function render(data) {
     return;
   }
 
+  // U12 (BR-106.1): the app asked Spotify nothing this tick. NOT "Nothing playing": nobody is watching, and the track
+  // last seen may still be playing. The words are the status bar's own label ("Spotify paused", "Spotify waiting").
+  if (data.paused) {
+    setState('idle', `${data.status?.spotify?.label ?? 'Spotify paused'}: nothing is being recorded`);
+    clearTrack();
+    ui.raw.textContent = '';
+    progress.running = false;
+    return;
+  }
+
   if (!data.playing) {
     setState('idle', 'Nothing playing');
     clearTrack();
@@ -1496,6 +1506,44 @@ const CONNECTION_GLYPH = { ok: '●', warn: '◐', fail: '✕', unknown: '○' }
 let connectionState = null;
 let lastServerStatus = null;
 let openDetail = null;
+// U12: a Pause/Resume request in flight (its button is disabled), and the route's sentence after a failure.
+let connectionActionPending = false;
+let connectionActionError = null;
+
+/**
+ * U12 (frontend §1): times in indicator text arrive marked (`statusBar.ts` `localTimeMark`) because only this browser
+ * knows its zone. Each mark becomes a local time here; the pattern is kept in step with `LOCAL_TIME_MARK` by a test.
+ */
+const LOCAL_TIME_MARK = /\u27E6([^\u27E7]+)\u27E7/g;
+function localiseTimes(text) {
+  return String(text ?? '').replace(LOCAL_TIME_MARK, (_, iso) => {
+    const date = new Date(iso);
+    return Number.isNaN(date.getTime()) ? iso : date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  });
+}
+
+/** U12 (BR-102): POST the action; the indicator repaints from the snapshot the server broadcasts on the change. */
+async function sendConnectionAction(action) {
+  connectionActionPending = true;
+  connectionActionError = null;
+  renderStatusBar();
+  try {
+    const response = await fetch('/api/spotify-connection', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action }),
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      connectionActionError = body.error ?? `The request failed (${response.status}).`;
+    }
+  } catch (error) {
+    connectionActionError = `The request did not reach the app: ${error instanceof Error ? error.message : String(error)}`;
+  } finally {
+    connectionActionPending = false;
+    renderStatusBar();
+  }
+}
 
 function connectionIndicatorView() {
   switch (connectionState) {
@@ -1544,16 +1592,32 @@ function renderStatusBar() {
     ...(server?.update ? [server.update] : []),
   ];
 
+  // U12 (frontend §2): focus stays on the indicator across a repaint (the bar is rebuilt on every snapshot), including
+  // when it was on one of the indicator's own buttons, which the repaint replaces.
+  // ⚠️ The SAME control when it still exists: ticks rebuild the bar every few seconds, and a keyboard user on
+  // *Pause Spotify* must not be moved off it by one. Only when it is gone (Pause became Resume) does focus fall back to
+  // the indicator.
+  const focusedKey = document.activeElement?.closest?.('#statusbar-dots')
+    ? document.activeElement.dataset.key ?? null
+    : null;
+  const focusedAction = focusedKey === null ? null : document.activeElement.dataset.action ?? null;
+  let refocused = null;
+  let refocusedIndicator = null;
   dots.replaceChildren();
   for (const indicator of indicators) {
+    // U12: the key keeps a detail open when the label changes with the state ("Spotify" → "Spotify paused").
+    const key = indicator.key ?? indicator.label;
+    const detailText = localiseTimes(indicator.detail);
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'status-dot';
     button.dataset.level = indicator.level;
+    button.dataset.key = key;
+    button.setAttribute('aria-expanded', String(openDetail === key));
     // Named for screen readers: the glyph alone says nothing out loud.
     button.setAttribute(
       'aria-label',
-      `${indicator.label}: ${indicator.level}. ${indicator.detail}`,
+      `${indicator.label}: ${indicator.level}. ${detailText}`,
     );
 
     const glyph = document.createElement('span');
@@ -1567,18 +1631,55 @@ function renderStatusBar() {
 
     button.append(glyph, text);
     button.addEventListener('click', () => {
-      openDetail = openDetail === indicator.label ? null : indicator.label;
+      openDetail = openDetail === key ? null : key;
+      connectionActionError = null;
       renderStatusBar();
     });
     dots.append(button);
+    if (focusedKey === key) refocused = refocusedIndicator = button;
 
-    if (openDetail === indicator.label) {
-      const detail = document.createElement('p');
+    if (openDetail === key) {
+      const detail = document.createElement('div');
       detail.className = 'status-detail';
-      detail.textContent = indicator.detail;
+      // U12 (frontend §2): the new sentence is announced when a Pause or Resume repaints it.
+      detail.setAttribute('aria-live', 'polite');
+      const sentence = document.createElement('p');
+      sentence.textContent = detailText;
+      detail.append(sentence);
+      if (Array.isArray(indicator.actions) && indicator.actions.length > 0) {
+        const row = document.createElement('div');
+        row.className = 'status-actions';
+        for (const item of indicator.actions) {
+          const action = document.createElement('button');
+          action.type = 'button';
+          action.className = 'status-action';
+          action.textContent = item.label;
+          action.disabled = connectionActionPending;
+          action.dataset.key = key;
+          action.dataset.action = item.action;
+          if (focusedKey === key && focusedAction === item.action) refocused = action;
+          action.addEventListener('click', () => void sendConnectionAction(item.action));
+          row.append(action);
+        }
+        detail.append(row);
+        if (indicator.note) {
+          const note = document.createElement('p');
+          note.className = 'status-note';
+          note.textContent = indicator.note;
+          detail.append(note);
+        }
+        if (connectionActionError) {
+          const failure = document.createElement('p');
+          failure.className = 'status-error';
+          failure.textContent = connectionActionError;
+          detail.append(failure);
+        }
+      }
       dots.append(detail);
     }
   }
+  // A disabled button (its request in flight) cannot hold focus: the indicator holds it meanwhile.
+  (refocused?.disabled ? refocusedIndicator : refocused)?.focus();
   // Owner, 2026-10-23: NO persistent message under the bar. A detail appears only while its indicator is clicked.
 }
 

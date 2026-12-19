@@ -24,7 +24,9 @@ function stubApi(options: StubOptions = {}) {
   let followPage = 0;
 
   const api = {
-    async get(path: string, params?: Record<string, string>) {
+    // U12: the purpose is the SECOND argument. A fake with the old (path, params) shape still type-checks (method
+    // parameters are compared bivariantly) and silently reads the purpose as its params.
+    async get(path: string, _purpose: string, params?: Record<string, string>) {
       requests.push(path);
 
       const failure = options.failOn?.(path);

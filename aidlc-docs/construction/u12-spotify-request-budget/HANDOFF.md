@@ -2,23 +2,25 @@
 
 **The single entry point for U12.** Read this, then the current stage's document.
 
-## ▶ Current state (2026-12-18) — Design ✅ (FD, NFR, Infrastructure); Code Generation plan written, Q1–Q2 and approval wait for the owner
+## ▶ Current state (2026-12-18) — Code Generation, on branch `u12-code-generation` (from `main` after PR #36)
 
-[`plans/u12-code-generation-plan.md`](../plans/u12-code-generation-plan.md): 16 steps in five parts (pure decisions
-and the gate; the three doors and the structural guard; what the history sees; wiring; screen and documents). Q1:
-push this branch as the design pull request first (precedent), then code on `u12-code-generation`. Q2: the owner
-sets `POLL_INTERVAL_MS: 5000` on Machine 2 now, by hand.
+Plan: [`plans/u12-code-generation-plan.md`](../plans/u12-code-generation-plan.md), 16 steps, approved. **All 16 steps
+done** (2026-12-18), one commit each, `npm run verify` green after each (last: 2,167 pass, 0 fail, 0 cancelled). Overview,
+defects found and the release-notes draft: [`code/code-summary.md`](code/code-summary.md). Version `1.0.0-beta.11` set in
+the version sources and the install guides; **no tag, no release**. The branch is **not pushed**.
 
-⚠️ **Corrected 2026-12-18**: the 5 s poll change (`157b07c`) was never pushed or released; `1.0.0-beta.10` polls at
-**3 s** (measured at the tag). An earlier note here and in the units plan said Machine 2 polled at 5 s; it was not
-checked. ✅ **Re-checked over the share (`U:/companion-server/compose.yaml`)**: the owner did edit it by hand,
-`POLL_INTERVAL_MS: 5000` since 2026-10-30 20:54. Whether the running container was recreated after that is not
-visible from here.
+**Next**: the owner reviews Code Generation; then Build & Test (plan, *After Code Generation*). ⚠️ Two findings await the
+owner (code summary, *Not done here*): the label sweep's ISRC recovery never stores what it fetches; a start in a closed
+mode leaves the liked set unloaded until the label interval.
+
+Machine 2 (2026-12-18, through the deploy task): recreated by the owner's request, running and healthy on
+`1.0.0-beta.10` with `POLL_INTERVAL_MS=7000`.
 
 ⛔ **Needs the owner later** (Build & Test): a **Create backup** archive from Machine 2.
 
 ## Earlier
 
+- 2026-12-18: Code Generation plan approved (Q1 = A, Q2 = A); PR #36 (design) merged; poll on Machine 2 set to 7 s.
 - 2026-12-18: Infrastructure Design written and **approved** (IN-U12-1…6).
 - 2026-12-17: Infrastructure Design plan (Q1); measured that schema-8 code opens a schema-9 database and applies nothing.
 - 2026-12-17: NFR Design written and **approved** (P-102…111, LC-97…109, PBT-101…110).

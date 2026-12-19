@@ -91,7 +91,7 @@ Credentials are in `secrets/app/spotify-config.json` (gitignored). Probe scripts
   database.
 - **`data/` here is the fallback copy** of the history moved to the server (months of plays; cannot be regenerated). It
   is gitignored, which makes it *more* exposed to `git clean -xdf`. Never delete it or its play rows.
-- Mounts: `./data` (history, and its automatic backups in `backups/`: same disk, so copy them elsewhere), `./state` (automation kill switch, update-check and reminder switches: **never** in `data/` or `config/`), `./config` (rules,
+- Mounts: `./data` (history, and its automatic backups in `backups/`: same disk, so copy them elsewhere), `./state` (automation kill switch, update-check and reminder switches, the Spotify pause: **never** in `data/` or `config/`), `./config` (rules,
   written only by `RulesWriter`), `./secrets/app` (credentials, a **directory** mount at `/app/secrets` since U9, the app's subfolder only; never in
   a backup, never in a response).
 - **The connector** (`spotify-mcp-server`, MIT) is pinned by SHA in `compose.yaml` and patched in one line at build

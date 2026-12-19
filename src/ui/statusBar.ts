@@ -40,6 +40,8 @@
  * error at every site that must change — the same deliberate pattern as `applyOnUnknown`. **Do not add
  * one to silence the compiler.** `GLYPHS` below is a `Record` over the union for the same reason.
  */
+import { describeConnection, type ConnectionView } from '../spotify/connection.js';
+
 export type IndicatorLevel =
   | 'ok'
   | 'warn'
@@ -59,7 +61,32 @@ export interface Indicator {
   readonly glyph: string;
   /** Shown ONLY on click, never on its own (owner, 2026-10-23). Includes the age of the answer where there is one. */
   readonly detail: string;
+  /**
+   * U12: what keeps the detail open across a repaint. Defaults to the label; set where the label changes with the state
+   * (the Spotify indicator's does), or a click on *Pause* would close the detail it was clicked in.
+   */
+  readonly key?: string;
+  /** U12: buttons in the open detail. The label says what will happen (frontend §2). */
+  readonly actions?: readonly IndicatorAction[];
+  /** U12: one line beside the buttons. */
+  readonly note?: string;
 }
+
+export interface IndicatorAction {
+  readonly action: 'pause' | 'resume';
+  readonly label: string;
+}
+
+/**
+ * U12 (frontend §1): a time in an indicator's text, marked so the page shows it in the **reader's** zone. The server
+ * does not know that zone, and this module never reads one: `public/app.js` replaces each mark with a local time.
+ */
+export function localTimeMark(iso: string): string {
+  return `\u27E6${iso}\u27E7`;
+}
+
+/** The pattern `public/app.js` replaces (kept in step by a test). */
+export const LOCAL_TIME_MARK = /\u27E6([^\u27E7]+)\u27E7/g;
 
 /**
  * ⚠️ **One distinct glyph per level, because colour is never the only channel.**
@@ -211,6 +238,44 @@ export interface SpotifyState {
   /** `null` before the first snapshot. The snapshot's own error field, not a health poll. */
   readonly snapshotError: string | null;
   readonly hasSnapshot: boolean;
+  /** U12: the gate's view, and the clock it is read at. Absent → no connection control (the indicator as before U12). */
+  readonly connection?: { readonly view: ConnectionView; readonly nowMs: number };
+}
+
+/** U12 (frontend §2): the buttons for a mode. The label says what will happen. */
+export function connectionActions(view: ConnectionView): { actions: IndicatorAction[]; note?: string } {
+  switch (view.mode) {
+    case 'running':
+      return { actions: [{ action: 'pause', label: 'Pause Spotify' }] };
+    case 'paused':
+      return { actions: [{ action: 'resume', label: view.stayPausedAfterWait ? 'Resume now' : 'Resume Spotify' }] };
+    case 'unreadable':
+      return { actions: [{ action: 'resume', label: 'Resume Spotify' }] };
+    case 'waiting':
+    case 'trial':
+      return {
+        actions: [{ action: 'resume', label: 'Resume now' }, { action: 'pause', label: 'Stay paused after the wait' }],
+        note: 'Another refusal starts a new wait.',
+      };
+  }
+}
+
+/** U12 (frontend §1): the label for a closed mode. Unsaved always reads *paused*: a restart would resume. */
+function closedLabel(view: ConnectionView): string {
+  if (!view.saved || view.mode === 'paused' || view.mode === 'unreadable') return 'Spotify paused';
+  return view.mode === 'waiting' ? 'Spotify waiting' : 'Spotify';
+}
+
+/** U12 (BR-110.1): one glyph for every closed mode, distinct from `ok`, `warn` (◐) and `fail`. */
+export const PAUSED_GLYPH = '⏸';
+
+/**
+ * U12 (BR-110.2, frontend §3): the Status light's source while the connection is closed: `warn`, with the indicator's
+ * own sentence. `null` while running.
+ */
+export function connectionStatusSource(view: ConnectionView, nowMs: number): StatusSource | null {
+  if (view.mode === 'running') return null;
+  return { level: 'warn', sentence: describeConnection(view, nowMs, localTimeMark) };
 }
 
 /**
@@ -222,6 +287,20 @@ export interface SpotifyState {
  * `/api/health` stays what it is: the thing you open **on click**, once the dot is already red.
  */
 export function spotifyIndicator(state: SpotifyState): Indicator {
+  if (state.connection === undefined) return pollIndicator(state);
+  const { view, nowMs } = state.connection;
+  const { actions, note } = connectionActions(view);
+  const controls = { key: 'spotify', actions, ...(note === undefined ? {} : { note }) };
+  if (view.mode === 'running') return { ...pollIndicator(state), ...controls };
+  // A closed mode (BR-110.1): `warn` with its own glyph and the mode's sentence. `fail` stays for real errors: in
+  // `trial` the one poll may fail, and that is said after the sentence rather than hiding it.
+  let detail = describeConnection(view, nowMs, localTimeMark);
+  if (view.mode === 'trial' && state.snapshotError !== null) detail = `${detail} The last try failed: ${state.snapshotError}`;
+  return { level: 'warn', label: closedLabel(view), glyph: PAUSED_GLYPH, detail, ...controls };
+}
+
+/** The indicator from the poll alone (as before U12). */
+function pollIndicator(state: SpotifyState): Indicator {
   if (!state.hasSnapshot) {
     return indicator('unknown', 'Spotify', 'No snapshot received yet.');
   }

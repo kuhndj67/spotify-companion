@@ -376,7 +376,8 @@ Test-Path data, state
 
 - `npm run rules:init` prints `Created config/rules.json from the example.` and says the file contains no rules
   and nothing will be skipped.
-- `Test-Path data, state` prints `True` twice. (`state` already exists: it comes with the code.)
+- `Test-Path data, state` prints `True` twice. (`state` already exists: it comes with the code. It holds the app's
+  switches, including the Spotify pause; `state/.gitkeep` lists them.)
 - *Linux*: `id -u` prints `1000`.
 
 **If it differs**

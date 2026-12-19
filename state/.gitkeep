@@ -1,7 +1,12 @@
-This directory holds `automation-state.json`: U5's kill switch (FR-47) and its runaway latch (BR-35).
+This directory holds the app's runtime switches, each a small JSON file the app writes:
+
+- `automation-state.json`: U5's kill switch (FR-47) and its runaway latch (BR-35);
+- `update-check.json` and `backup-reminder.json`: U10's two Settings switches (FR-81, FR-82);
+- `spotify-connection.json`: U12's Spotify pause (FR-83) and Spotify's own wait (FR-84). Absent means running.
+  Deleting it while the app is stopped resumes Spotify at the next start.
 
 It is mounted into the container as `/state:rw` and is the first directory this app is allowed to write
-other than `data/`. The state file itself is gitignored -- it is machine-local runtime state, and a
+other than `data/`. The files themselves are gitignored -- machine-local runtime state, and a
 committed `globalAutomationEnabled: true` would arm automation on any checkout.
 
 This placeholder is tracked so the directory exists before the first `compose up`. Docker would create

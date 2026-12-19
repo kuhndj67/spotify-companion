@@ -1375,3 +1375,24 @@ anonymous manifest HTTP 200).
 - **Verified after the re-paste** (19:40:18Z): `npm run deploy:remote -- status` was answered at 19:41:01Z and printed
   by the helper at 19:41:03Z, exit 0; `result.<id>` deleted after printing. The old shared `result` file is left over
   from the previous version and is harmless.
+
+## 2026-12-18 — U12 Code Generation done (Steps 1–16)
+
+- **Owner**: *"start U12 code generation"*, then *"continue with Part C"*, *"continue with Part D"*, *"continue with Part
+  E"*. All 16 steps built on `u12-code-generation`, one commit each, `npm run verify` green after each (last: 2,167
+  pass, 0 fail, 0 cancelled, 1 skipped). Every guard seen to fail on a planted mutation; the per-step counts and the
+  one equivalent mutant are in the plan.
+- **Decided in the work, within the approved design** (each recorded in the plan with its reason): a mode change
+  re-times the next tick to one base interval after the last request (never sooner), not "at once" for closed modes
+  (indistinguishable below the timer tick, so the simpler rule); paused ticks are no poll and no request in the
+  metrics; Diagnostics' `getNowPlaying` has its own purpose so it cannot spend the trial; times in the indicator are
+  the reader's local time via a marked ISO instant, Diagnostics and the route stay UTC; a mode change re-broadcasts the
+  held snapshot so a click repaints at once.
+- **Found by hand on the `:3011` candidate** (placeholder credentials): the main panel read *Nothing playing* while
+  paused; keyboard focus was lost on every tick. Both fixed and re-checked; `verify:down` proved the live container
+  unchanged each time.
+- **Not decided, for the owner**: the label sweep's ISRC recovery never stores what it fetches (pre-existing; repeats up
+  to 25 Spotify requests per sweep); a start in a closed mode leaves the liked set unloaded until the label interval.
+- `1.0.0-beta.11` set; release notes drafted (code summary). No push, no tag, no release. Machine 2 unchanged
+  (`beta.10`, running at 7 s).
+

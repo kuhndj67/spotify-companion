@@ -799,6 +799,37 @@ table.coverage th { color: var(--muted, #7a8290); font-weight: 500; }
   color: #cbd5e1;
 }
 
+/* U12: the detail is a block now (sentence, buttons, note); its paragraphs take no extra margin. */
+.status-detail p { margin: 0; }
+
+/* U12 (frontend §2): Pause / Resume in the Spotify detail. The bar is dark in both schemes, so fixed colours. */
+.status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.35rem 0 0.2rem;
+}
+
+.status-action {
+  /* 44px minimum tap target, as the dots. */
+  min-height: 44px;
+  padding: 0 0.9rem;
+  background: #2a2d35;
+  border: 1px solid #6b7280;
+  color: #f2f3f5;
+}
+
+.status-action:hover:not(:disabled),
+.status-action:focus-visible {
+  border-color: #f2f3f5;
+}
+
+.status-action:disabled { cursor: wait; opacity: 0.6; }
+
+.status-note { color: #cbd5e1; }
+
+.status-error { color: #fca5a5; font-weight: 600; }
+
 /* No pulsing dots for anyone who asked not to have them. */
 @media (prefers-reduced-motion: no-preference) {
   /*

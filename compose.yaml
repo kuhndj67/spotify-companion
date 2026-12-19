@@ -22,7 +22,7 @@ services:
     # U9 (BR-71.1): one name everywhere -- image, container, service. ⚠️ Until 1.0.0-beta.2 the service was `now-playing`
     # and the container `spotify-now-playing`: Compose treats that old container as an ORPHAN that `up` and `down` leave
     # RUNNING, so stop it first (docs/INSTALL-DEV.md, Updating). `npm run release -- --apply` refuses while it runs.
-    image: spotify-companion:1.0.0-beta.10
+    image: spotify-companion:1.0.0-beta.11
     container_name: spotify-companion
 
     ports:
@@ -273,6 +273,9 @@ services:
       # ⚠️ `probeWritable` checks this mount AT STARTUP and reports on /api/diagnostics, because
       # the answer has to be known BEFORE the user reaches for the switch. Verify it THROUGH THE
       # CONTAINER: on the host the write succeeds and the bug is invisible.
+      #
+      # Also here (same reason: a switch a history restore must not change): the update-check and reminder
+      # switches (U10) and the Spotify pause, spotify-connection.json (U12).
       - ./state:/state:rw
 
     restart: unless-stopped

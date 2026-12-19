@@ -10,7 +10,7 @@
 
 services:
   spotify-companion:
-    image: ghcr.io/kuhndj67/spotify-companion:1.0.0-beta.10
+    image: ghcr.io/kuhndj67/spotify-companion:1.0.0-beta.11
     container_name: spotify-companion
 
     ports:
@@ -70,6 +70,8 @@ services:
       - ./data:/data:rw
       # Rules, and ca/ca-cert.pem.
       - ./config:/config:rw
+      # App switches (never in data/ or config/): the automation kill switch, the update-check and reminder switches,
+      # and the Spotify pause (spotify-connection.json, U12).
       - ./state:/state:rw
 
     restart: unless-stopped

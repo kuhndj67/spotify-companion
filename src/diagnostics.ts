@@ -19,6 +19,8 @@ import type { MaintenanceStatus } from './maintenance/MaintenanceService.js';
 import { maintenanceDiagnosticSteps } from './maintenance/maintenanceDiagnostics.js';
 import { configurationDiagnosticSteps, type ConfigurationDiagnosticsInput } from './configuration/configurationDiagnostics.js';
 import { readAppVersion } from './version.js';
+import { SpotifyPausedError } from './spotify/SpotifyGate.js';
+import { describeConnection, type ConnectionView } from './spotify/connection.js';
 import { accessRow, walRow, type AccessDiagnosticsInput, type RowVerdict } from './access/accessDiagnostics.js';
 import type { CorpusFingerprint } from './maintenance/corpusFingerprint.js';
 
@@ -101,6 +103,10 @@ async function step(
       ? { name, status: 'skip', detail: 'Skipped — prerequisite unavailable', durationMs: Math.round(performance.now() - started) }
       : { name, status: 'ok', detail, durationMs: Math.round(performance.now() - started) };
   } catch (error) {
+    // U12 (BR-110.3): the gate denied the step's request, so nothing was sent and nothing was checked. Not a failure.
+    if (error instanceof SpotifyPausedError) {
+      return { name, status: 'skip', detail: `Not checked: the Spotify connection is ${error.mode}`, durationMs: Math.round(performance.now() - started) };
+    }
     return {
       name,
       status: 'fail',
@@ -346,6 +352,26 @@ export async function automationDiagnosticSteps(
   return steps;
 }
 
+/** U12: what the *Spotify connection* step reports. Read fresh on every sweep. */
+export interface ConnectionDiagnosticsInput {
+  readonly view: ConnectionView;
+  readonly nowMs: number;
+}
+
+/**
+ * U12 (BR-110.3): the mode, in the indicator's own sentence. `warn` when closed: nothing is recorded, which is a risk to
+ * the corpus, not a fault (U10's meaning of `warn`). Times in UTC: the server does not know the reader's zone.
+ */
+export function connectionDiagnosticStep(input: ConnectionDiagnosticsInput): DiagnosticStep {
+  const clock = (iso: string) => `${iso.slice(11, 16)} UTC`;
+  return {
+    name: 'Spotify connection',
+    status: input.view.mode === 'running' ? 'ok' : 'warn',
+    detail: describeConnection(input.view, input.nowMs, clock),
+    durationMs: 0,
+  };
+}
+
 export async function runDiagnostics(
   mcp: SpotifyMcpClient,
   api: SpotifyWebApiClient,
@@ -356,6 +382,7 @@ export async function runDiagnostics(
   maintenance?: MaintenanceStatus,
   configuration?: ConfigurationDiagnosticsInput,
   u11?: U11DiagnosticsInput,
+  connection?: ConnectionDiagnosticsInput,
 ): Promise<DiagnosticsReport> {
   const steps: DiagnosticStep[] = [];
   let trackId: string | null = null;
@@ -405,10 +432,14 @@ export async function runDiagnostics(
     }),
   );
 
+  // --- U12: the Spotify connection (BR-110.3) ------------------------------
+  // Before the steps that reach Spotify, so a run of `skip` below is explained by the line above it.
+  if (connection !== undefined) steps.push(connectionDiagnosticStep(connection));
+
   // --- Auth --------------------------------------------------------------
   steps.push(
     await step('Spotify auth (token refresh)', async () => {
-      const token = await api.getAccessToken();
+      const token = await api.getAccessToken('diagnostics');
       return `Access token acquired (${token.slice(0, 6)}…)`;
     }),
   );
@@ -416,7 +447,7 @@ export async function runDiagnostics(
   // --- Basic query -------------------------------------------------------
   steps.push(
     await step('Web API query (GET /me)', async () => {
-      const me = await api.get<{ display_name?: string; id: string }>('/me');
+      const me = await api.get<{ display_name?: string; id: string }>('/me', 'diagnostics');
       if (!me) throw new Error('Empty response from /me');
       return `Authenticated as ${me.display_name ?? me.id}`;
     }),
@@ -445,7 +476,8 @@ export async function runDiagnostics(
 
   steps.push(
     await step('MCP getNowPlaying', async () => {
-      const nowPlaying = await mcp.getNowPlaying();
+      // U12: its own purpose, so a sweep during `trial` is denied rather than spending the trial's one poll.
+      const nowPlaying = await mcp.getNowPlaying('diagnostics');
       if (!nowPlaying) return 'Connected — nothing currently playing';
       trackId = nowPlaying.trackId;
       return `"${nowPlaying.track}" by ${nowPlaying.artist}`;
@@ -460,7 +492,7 @@ export async function runDiagnostics(
         name: string;
         album: { release_date: string; images?: { url: string; width: number | null }[] };
         artists: { id: string; name: string }[];
-      }>(`/tracks/${trackId}`);
+      }>(`/tracks/${trackId}`, 'diagnostics');
       if (!track) throw new Error('Track not found');
       artistId = track.artists?.[0]?.id ?? null;
       const art = track.album?.images?.length

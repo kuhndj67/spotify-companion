@@ -18,6 +18,8 @@ import type { HistoryRepository } from '../history/HistoryRepository.js';
 import type { HistoryFilter } from '../history/types.js';
 import {
   coverageAsCsvComments,
+  observationGapsAsCsvComments,
+  observationGapsAsJson,
   toCsvHeader,
   toCsvRow,
   toJsonObject,
@@ -99,6 +101,8 @@ export class ExportService {
     // Read coverage first: it is a cheap query, and doing it before any output means a failure
     // here is still reportable as an error rather than a truncated download.
     const coverage = this.#repo.coverage();
+    // Every gap overlapping the exported range (BR-108.5), read before output for the same reason.
+    const gaps = this.#repo.observationGaps(options.filter?.since ?? null, options.filter?.until ?? null);
     let rows = 0;
 
     const write = (chunk: string): Promise<void> =>
@@ -113,13 +117,17 @@ export class ExportService {
       });
 
     if (options.format === 'csv') {
-      await write(`${coverageAsCsvComments(coverage)}\n${toCsvHeader()}\n`);
+      await write(
+        `${coverageAsCsvComments(coverage)}\n${observationGapsAsCsvComments(gaps)}\n${toCsvHeader()}\n`,
+      );
       for (const play of this.#repo.listPlays(options.filter)) {
         await write(`${toCsvRow(play)}\n`);
         rows++;
       }
     } else {
-      await write(`{"coverage":${JSON.stringify(coverage)},"plays":[`);
+      await write(
+        `{"coverage":${JSON.stringify({ ...coverage, observationGaps: observationGapsAsJson(gaps) })},"plays":[`,
+      );
       let first = true;
       for (const play of this.#repo.listPlays(options.filter)) {
         await write(`${first ? '' : ','}${JSON.stringify(toJsonObject(play))}`);

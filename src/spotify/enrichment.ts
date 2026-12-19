@@ -123,7 +123,7 @@ class FollowedArtistsCache {
       const params: Record<string, string> = { type: 'artist', limit: '50' };
       if (after) params.after = after;
 
-      const response = await this.#api.get<FollowedArtistsPage>('/me/following', params);
+      const response = await this.#api.get<FollowedArtistsPage>('/me/following', 'enrichment', params);
       const artists = response?.artists;
       if (!artists) break;
 
@@ -279,7 +279,7 @@ export class EnrichmentService {
       warnings,
     };
 
-    const track = await this.#api.get<SpotifyTrack>(`/tracks/${trackId}`).catch((error) => {
+    const track = await this.#api.get<SpotifyTrack>(`/tracks/${trackId}`, 'enrichment').catch((error) => {
       warnings.push(`track lookup: ${error.message}`);
       return null;
     });

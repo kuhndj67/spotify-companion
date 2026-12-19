@@ -29,6 +29,7 @@
  */
 
 import type { SpotifyWebApiClient } from './webApiClient.js';
+import { SpotifyPausedError } from './SpotifyGate.js';
 
 interface SavedTracksPage {
   items?: { added_at?: string; track?: { id?: string } }[];
@@ -119,7 +120,7 @@ export class LikedSetCache {
     try {
       const limit = 50;
       for (let offset = 0; ; offset += limit) {
-        const page = await this.#api.get<SavedTracksPage>('/me/tracks', {
+        const page = await this.#api.get<SavedTracksPage>('/me/tracks', 'liked-set', {
           limit: String(limit),
           offset: String(offset),
         });
@@ -135,7 +136,10 @@ export class LikedSetCache {
       this.#saved = next;
       this.#loadedAt = this.#now();
       this.#available = true;
-    } catch {
+    } catch (error) {
+      // U12 (BR-100.4): a denial is not an answer. Nothing was asked, so the last value, its availability and its
+      // `asOf` all stand; a failure below may mark an empty set unavailable, a denial must not.
+      if (error instanceof SpotifyPausedError) return;
       // Deliberately swallowed and left unavailable-but-stale. A liked status is enrichment;
       // it must never take down recording or the display (NFR-18).
       if (this.#saved.size === 0) this.#available = false;
@@ -220,7 +224,7 @@ export class LikedSetCache {
     this.#pending.delete(check);
 
     try {
-      const page = await this.#api.get<SavedTracksPage>('/me/tracks', {
+      const page = await this.#api.get<SavedTracksPage>('/me/tracks', 'liked-set', {
         limit: '50',
         offset: '0',
       });

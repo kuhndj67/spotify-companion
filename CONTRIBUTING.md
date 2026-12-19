@@ -193,6 +193,12 @@ Each of these is short. The full story is in `aidlc-docs/audit.md` under the dat
   Core allows trusting TLS instead), and does not refuse a future `iat`. The provider client turns on
   `enableNonRepudiationChecks` and checks `iat` itself; the fake provider's tamper and unknown-key cases fail if
   either is removed. Moving the `openid-client` pin is a reviewed change with `test/signInFlow.test.ts` green.
+- **A test fake with an old method signature still type-checks.** TypeScript compares method parameters
+  bivariantly, so when U12 added `purpose` as the second argument of `SpotifyWebApiClient.get`, a fake declared as
+  `get(path, params)` compiled and read `'liked-set'` as its paging params: it looped, and `npm run verify` hung for
+  ten minutes (2026-12-18). Declare fakes with the real parameter list, and `as unknown as` only the object.
+- **A fake that never settles makes `node:test` report a test as *cancelled*, not failed.** Read `# cancelled` as well
+  as `# fail`, especially after a mutation: a hang is not a pass.
 
 ### Operations
 
@@ -221,7 +227,12 @@ Each of these is short. The full story is in `aidlc-docs/audit.md` under the dat
   shares one budget. Two limits: Spotify's documented one (rolling 30-second windows, number unpublished) and a
   **quota** (`429`, reason `QUOTA_EXCEEDED`, a `Retry-After` of hours; measured 2026-10-23 and 2026-10-29). The
   connector hides the reason and the wait. Since 2026-10-23 the poll backs off on a refusal
-  (NFR-17) instead of retrying every 3 s. **A host run uses only the credentials it is given**: `npm run mcp:setup`
+  (NFR-17) instead of retrying every 3 s. Since U12 a refusal with a `Retry-After` pauses every door until Spotify's
+  time (one direct read recovers the reason the connector hides), and **Pause Spotify** in the indicator stops all
+  three doors by hand: **pause instead of stopping the container** to save the budget, so recording, backups and
+  Settings keep running and the history records a gap, not silence. The pause lives in `state/spotify-connection.json`
+  and survives a restart. Every request asks `SpotifyGate.admit` first; a new Spotify call that does not is caught by
+  `test/spotifyGateStructure.test.ts`, and its caller must treat `SpotifyPausedError` as *not attempted*. **A host run uses only the credentials it is given**: `npm run mcp:setup`
   patches the host connector as the image's is and keeps no copy of the credentials; an unpatched one is refused.
 - **Check build exit codes directly.** `docker compose build | tail` reports the pipe's exit code.
 - **The owner's host is UTC−4.** Check `ls --time-style=full-iso data/backups/scheduled/` before reasoning about any file

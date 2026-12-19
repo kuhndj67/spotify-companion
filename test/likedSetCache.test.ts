@@ -42,7 +42,9 @@ function stubApi(
   handler: (path: string, params?: Record<string, string>) => unknown,
 ): SpotifyWebApiClient {
   return {
-    get: async (path: string, params?: Record<string, string>) => handler(path, params),
+    // U12: the purpose is the SECOND argument; with the old (path, params) shape this fake read 'liked-set' as its
+    // paging params and looped for ever (found by a hung `npm run verify`, 2026-12-18).
+    get: async (path: string, _purpose: string, params?: Record<string, string>) => handler(path, params),
   } as unknown as SpotifyWebApiClient;
 }
 

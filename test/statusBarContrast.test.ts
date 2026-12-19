@@ -81,3 +81,19 @@ describe('status-bar labels are readable in the light scheme (issue #14)', () =>
     assert.ok(labelContrast(before) < 4.5, `the pre-fix CSS should fail, got ${labelContrast(before).toFixed(2)}:1`);
   });
 });
+
+describe('U12: the Pause/Resume detail is readable on the bar (both schemes: the bar is dark in both)', () => {
+  const background = over(parseColour(rule(css, '.statusbar')['background'] ?? ''), WHITE);
+  for (const [selector, against] of [
+    ['.status-action', 'own'],
+    ['.status-note', 'bar'],
+    ['.status-error', 'bar'],
+  ] as const) {
+    it(`${selector} text is at least 4.5:1`, () => {
+      const r = rule(css, selector);
+      const behind = against === 'own' ? over(parseColour(r['background'] ?? ''), background) : background;
+      const ratio = contrast(parseColour(r['color'] ?? ''), behind);
+      assert.ok(ratio >= 4.5, `${selector}: ${ratio.toFixed(2)}:1`);
+    });
+  }
+});

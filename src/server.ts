@@ -9,6 +9,8 @@ import { config, CONTAINER_SECRETS_DIR } from './config.js';
 import { SpotifyMcpClient } from './mcp/spotifyMcpClient.js';
 import { hostConnectorMessage } from './mcp/hostConnector.js';
 import { SpotifyWebApiClient } from './spotify/webApiClient.js';
+import { SpotifyGate } from './spotify/SpotifyGate.js';
+import { CONNECTION_STATE_FILE, ConnectionStateStore } from './spotify/ConnectionStateStore.js';
 import { EnrichmentService } from './spotify/enrichment.js';
 import { NowPlayingService, type Snapshot } from './nowPlayingService.js';
 import { runDiagnostics, type U11DiagnosticsInput } from './diagnostics.js';
@@ -31,7 +33,7 @@ import { SkipDrain } from './playback/skipDrain.js';
 import { SkipExecutor } from './playback/SkipExecutor.js';
 import { SpotifyPlayerClient } from './playback/spotifyPlayerClient.js';
 import { SqliteSkipAttemptRepository } from './playback/SqliteSkipAttemptRepository.js';
-import { pollOutcomeOf, UpstreamMetrics } from './playback/upstreamMetrics.js';
+import { pollOutcomeOf, skipRequestOutcome, UpstreamMetrics } from './playback/upstreamMetrics.js';
 import { RuleSetWatcher } from './rules/RuleSetWatcher.js';
 import { RuleStore } from './rules/RuleStore.js';
 import { formatDecisionSummary } from './rules/decisionSummary.js';
@@ -47,11 +49,15 @@ import {
   updateIndicator,
   type Indicator,
   type StatusSource,
+  connectionStatusSource,
 } from './ui/statusBar.js';
 import type { AutomationIndicatorState } from './ui/statusBar.js';
 import { SqliteHistoryRepository } from './history/SqliteHistoryRepository.js';
-import { PlayObserver, type PlaybackSample } from './history/PlayObserver.js';
+import { PlayObserver } from './history/PlayObserver.js';
+import { feedObserver } from './history/observerInput.js';
+import { ObservationGapRecorder } from './history/ObservationGapRecorder.js';
 import { RecentlyPlayedBackfill } from './history/RecentlyPlayedBackfill.js';
+import { CatchUpOnResume } from './history/CatchUpOnResume.js';
 import { ExportService } from './export/ExportService.js';
 import { BackupScheduler } from './backup/BackupScheduler.js';
 import { BackupReminder } from './backup/backupReminder.js';
@@ -114,10 +120,36 @@ if (credentialsDirectoryText !== null) console.error(`[credentials] ${credential
 const connectorUtils = join(config.mcpServerCwd, 'src', 'utils.ts');
 const hostConnectorText = hostConnectorMessage(config.inContainer, existsSync(connectorUtils) ? readFileSync(connectorUtils, 'utf8') : null);
 if (hostConnectorText !== null) console.error(`[connector] ${hostConnectorText}`);
-const spotify = new SpotifyMcpClient({ blockedBecause: () => credentialsDirectoryText ?? hostConnectorText });
-const webApi = new SpotifyWebApiClient();
+
+/**
+ * ⚠️ On its own mount, NOT in `config/` (Infrastructure Q1 = C).
+ *
+ * `:rw` on `config/` would grant this app permission to overwrite the user's hand-authored
+ * `rules.json` — a permission no U5 code would use, and one BR-20.8 would not protect, since it
+ * reloads on a *parse failure* and a file truncated to valid-but-empty JSON parses fine.
+ *
+ * ⚠️ `data/` was rejected because of RESTORE: once W-5's full-inventory backup exists, restoring a
+ * week-old backup would restore the week-old latch and **silently re-arm automation**.
+ */
+const AUTOMATION_STATE_PATH =
+  process.env['AUTOMATION_STATE_PATH'] ?? '/state/automation-state.json';
+
+/**
+ * U12 (LC-98, P-108): the one gate in front of every request to Spotify. Constructed HERE, before any client that can
+ * send, because constructing it reads `state/spotify-connection.json`: nothing can reach Spotify before a saved pause
+ * or wait is in force (BR-105.2). An unreadable file starts closed (BR-105.3).
+ */
+const spotifyGate = new SpotifyGate(
+  new ConnectionStateStore(join(dirname(AUTOMATION_STATE_PATH), CONNECTION_STATE_FILE)),
+);
+const spotify = new SpotifyMcpClient({
+  gate: spotifyGate,
+  blockedBecause: () => credentialsDirectoryText ?? hostConnectorText,
+});
+const webApi = new SpotifyWebApiClient(spotifyGate);
+spotifyGate.setReasonReader(() => webApi.readRefusal());
 const enrichment = new EnrichmentService(webApi);
-const nowPlaying = new NowPlayingService(spotify, enrichment);
+const nowPlaying = new NowPlayingService(spotify, enrichment, spotifyGate);
 
 // -- U1: listening history ---------------------------------------------------
 //
@@ -127,6 +159,8 @@ const nowPlaying = new NowPlayingService(spotify, enrichment);
 
 let repository: SqliteHistoryRepository | null = null;
 let observer: PlayObserver | null = null;
+/** U12 (BR-108): when the app was not watching. Exists exactly when `observer` does. */
+let gapRecorder: ObservationGapRecorder | null = null;
 let exportService: ExportService | null = null;
 let backupScheduler: BackupScheduler | null = null;
 let historyStartupError: string | null = null;
@@ -237,6 +271,10 @@ if (historyAllowed) {
     // Probe rather than assume: bind-mount permission problems otherwise surface at the first
     // play boundary, minutes after startup, behind a healthy-looking UI.
     repository.verifyWritable();
+
+    // U12 (BR-108.3): a gap left open by a stop that never closed it is closed at this start, before the first tick.
+    gapRecorder = new ObservationGapRecorder(repository);
+    gapRecorder.start(Date.now());
 
     observer = new PlayObserver(
       repository,
@@ -399,7 +437,7 @@ interface DisplayLabel {
  */
 function maybeResolveLabelForDisplay(snapshot: Snapshot): void {
   if (labelEnrichment === null) return;
-  if ('error' in snapshot || !snapshot.playing || !snapshot.trackId) return;
+  if (!('playing' in snapshot) || !snapshot.playing || !snapshot.trackId) return;
 
   const trackId = snapshot.trackId;
   if (labelByTrack.has(trackId) || labelInFlight.has(trackId)) return;
@@ -575,49 +613,6 @@ async function enrichRecordedPlay(playId: number, record: NewPlayRecord): Promis
   }
 }
 
-/**
- * Project a snapshot onto the fields the observer needs.
- *
- * Returns null when nothing is playing, which the observer treats as a play boundary.
- */
-function toPlaybackSample(snapshot: Snapshot): PlaybackSample | null {
-  if ('error' in snapshot || !snapshot.playing) return null;
-  if (!snapshot.trackId || snapshot.progressMs === null || snapshot.durationMs === null) return null;
-
-  const enrichmentData = snapshot.enrichment;
-  return {
-    trackId: snapshot.trackId,
-    title: snapshot.track ?? '',
-    artistName: snapshot.artist ?? '',
-    albumName: snapshot.album ?? '',
-    progressMs: snapshot.progressMs,
-    durationMs: snapshot.durationMs,
-    isPlaying: snapshot.isPlaying,
-    isrc: enrichmentData?.isrc ?? null,
-    artistId: enrichmentData?.primaryArtistId ?? null,
-    releaseDate: enrichmentData?.releaseDate ?? null,
-    ageYears: enrichmentData?.ageYears ?? null,
-    following: enrichmentData?.following ?? null,
-    // ⚠️ U5, BR-41.1. The MCP `getNowPlaying` this sample is built from returns NO context (BR-41.2),
-    // which is why `context_type` was null on every live play since v1 while backfilled rows carried
-    // it — the field was available exactly where the outcome variable was not. These two come from
-    // `GET /me/player/currently-playing`, fetched once per TRACK by the tick handler.
-    //
-    // ⚠️ `null` on the first tick of a track, because the fetch has not returned yet — which is
-    // *unknown*, and correct. The play row is not written until the play CLOSES, by which time the
-    // value has arrived; this sample feeds the display, where a one-tick delay costs nothing.
-    //
-    // ⚠️ EVIDENCE ONLY, never a rule input (BR-41.3/41.5). `contextUri` goes stale on its own, and
-    // `contextType` cannot tell the AI DJ from a radio station — both are `type: playlist`.
-    contextType: playbackContext.get(snapshot.trackId).contextType,
-    contextUri: playbackContext.get(snapshot.trackId).contextUri,
-    // U4 / schema v5. `?? null` is the right coalesce here and `?? false` would be a defect:
-    // enrichment that has not landed, and a `GET /tracks/{id}` that failed, both arrive as
-    // absent — and neither is evidence that the track is clean (BR-31.3b).
-    explicit: enrichmentData?.explicit ?? null,
-    albumType: enrichmentData?.albumType ?? null,
-  };
-}
 
 /**
  * ## U4: the rules engine, wired in dry-run
@@ -684,19 +679,6 @@ const ENRICHMENT_WAIT_MS = Number(process.env['ENRICHMENT_WAIT_MS'] ?? 10_000);
  * **inert** for the dry-run review.
  */
 const SKIP_EXECUTOR_ENABLED = process.env['SKIP_EXECUTOR_ENABLED'] === 'true';
-
-/**
- * ⚠️ On its own mount, NOT in `config/` (Infrastructure Q1 = C).
- *
- * `:rw` on `config/` would grant this app permission to overwrite the user's hand-authored
- * `rules.json` — a permission no U5 code would use, and one BR-20.8 would not protect, since it
- * reloads on a *parse failure* and a file truncated to valid-but-empty JSON parses fine.
- *
- * ⚠️ `data/` was rejected because of RESTORE: once W-5's full-inventory backup exists, restoring a
- * week-old backup would restore the week-old latch and **silently re-arm automation**.
- */
-const AUTOMATION_STATE_PATH =
-  process.env['AUTOMATION_STATE_PATH'] ?? '/state/automation-state.json';
 
 const liveFacts = new LiveFactSource(labelEnrichment !== null);
 
@@ -782,8 +764,9 @@ if (repository !== null) {
 
     if (SKIP_EXECUTOR_ENABLED) {
       const player = new SpotifyPlayerClient(
-        () => webApi.getAccessToken(),
+        () => webApi.getAccessToken('skip'),
         () => webApi.invalidateAccessToken(),
+        spotifyGate,
       );
 
       const drain = new SkipDrain({
@@ -798,15 +781,8 @@ if (repository !== null) {
         player: {
           skipToNext: async () => {
             const outcome = await player.skipToNext();
-            upstreamMetrics.record(
-              'spotify',
-              outcome.kind === 'refused' && outcome.reason === 'upstream-rate-limited'
-                ? 'rate-limited'
-                : outcome.kind === 'failed'
-                  ? 'error'
-                  : 'ok',
-              Date.now(),
-            );
+            const counted = skipRequestOutcome(outcome);
+            if (counted !== null) upstreamMetrics.record('spotify', counted, Date.now());
             return outcome;
           },
         },
@@ -824,7 +800,7 @@ if (repository !== null) {
           const inProgress = coordinator?.inProgress ?? null;
           if (inProgress === null) return null;
           const snapshot = nowPlaying.current;
-          if ('error' in snapshot || !snapshot.playing) return null;
+          if (!('playing' in snapshot) || !snapshot.playing) return null;
           if (!snapshot.trackId || snapshot.progressMs === null) return null;
           if (snapshot.trackId !== inProgress.trackId) return null;
           return {
@@ -1166,6 +1142,8 @@ app.use(
     backupReminder,
     backupStatus: () => backupStatusView(),
     onBackupDownloaded: () => backupReminder.recordDownload(),
+    // U12 (LC-108): Pause / Resume.
+    spotifyConnection: spotifyGate,
   }),
 );
 
@@ -1203,6 +1181,7 @@ async function runDiagnosticsReport() {
     maintenance?.status(),
     configurationDiagnostics(),
     u11Diagnostics(),
+    { view: spotifyGate.view(), nowMs: Date.now() },
   );
 }
 
@@ -1471,6 +1450,8 @@ function statusIndicators(snapshot: Snapshot): StatusIndicators {
     spotify: spotifyIndicator({
       hasSnapshot: true,
       snapshotError: 'error' in snapshot ? String(snapshot.error) : null,
+      // U12 (BR-110.1): the mode, its sentence and the Pause/Resume buttons, read from the gate at this tick.
+      connection: { view: spotifyGate.view(), nowMs: Date.now() },
     }),
     // Owner, 2026-10-23: the bar shows labels only; every detail appears on click, none persistently.
     automation: automationIndicator(automationIndicatorState()),
@@ -1505,6 +1486,9 @@ function statusSources(): StatusSource[] {
   if (backups && backups.level !== 'off') sources.push({ level: backups.level, sentence: backups.detail });
   const reminder = backupReminder.verdict();
   if (reminder.level !== 'off') sources.push({ level: reminder.level, sentence: reminder.detail });
+  // U12 (BR-110.2): a closed Spotify connection records nothing; the Status light says so at warn.
+  const connection = connectionStatusSource(spotifyGate.view(), Date.now());
+  if (connection !== null) sources.push(connection);
   return sources;
 }
 
@@ -1573,6 +1557,9 @@ wss.on('connection', (ws) => {
 });
 
 nowPlaying.on('tick', broadcast);
+// U12: a Pause or Resume repaints every open page at once (the status bar is re-derived from the gate as it is
+// decorated), rather than at the next tick. No request: the snapshot is the one already held.
+spotifyGate.onModeChange(() => broadcast(nowPlaying.current));
 
 // Label resolution for the panel. On the tick rather than on play start, because enrichment --
 // and therefore the ISRC -- lands a moment after a track begins. Guarded so it runs once per
@@ -1610,6 +1597,9 @@ function recordPollMetrics(snapshot: Snapshot): void {
   // U7 (P-55, BR-58.3): three outcomes. A Spotify error — including one the MCP server returned as TEXT, now an
   // error snapshot (FR-71) — is neither playing nor idle, and it is an MCP error for M2.
   const outcome = pollOutcomeOf(snapshot);
+  // U12: the gate was closed and nothing was sent: no poll to count, no request for M2 (a paused tick counted as an
+  // `ok` connector request would show traffic while the app is silent).
+  if (outcome === 'not-polled') return;
   const errored = outcome === 'error';
   const playing = outcome === 'playing';
 
@@ -1650,7 +1640,7 @@ function registerEvaluationTick(): void {
 
 /** Project a snapshot onto what a rule may read. Null when nothing is playing. */
 function toEvaluationSample(snapshot: Snapshot) {
-  if ('error' in snapshot || !snapshot.playing) return null;
+  if (!('playing' in snapshot) || !snapshot.playing) return null;
   if (!snapshot.trackId) return null;
 
   const enrichmentData = snapshot.enrichment;
@@ -1685,7 +1675,9 @@ function toEvaluationSample(snapshot: Snapshot) {
 if (observer) {
   nowPlaying.on('tick', (snapshot: Snapshot) => {
     try {
-      observer!.observe(toPlaybackSample(snapshot), Date.now());
+      const atMs = Date.now();
+      feedObserver(observer!, snapshot, atMs, (trackId) => playbackContext.get(trackId));
+      gapRecorder?.tick(snapshot, atMs);
     } catch (error) {
       // Recording must never interfere with the display.
       console.error('[history] observe failed:', error);
@@ -1694,6 +1686,29 @@ if (observer) {
 }
 
 registerEvaluationTick();
+
+/**
+ * The recently-played catch-up (BR-5): once at startup, and (U12, BR-109) once per transition to `running` after a
+ * pause, when the first poll has answered. Never awaited: a slow or failing Spotify call delays nothing (BR-5.6). A
+ * denial is not an error: the gate was closed, nothing was asked, and the catch-up after Resume covers the gap.
+ */
+function runCatchUp(when: string): void {
+  if (!repository) return;
+  void new RecentlyPlayedBackfill(webApi, repository)
+    .run()
+    .then((report) => {
+      if (report.notAttempted) console.log(`[backfill] ${when}: not attempted, the Spotify connection is closed`);
+      else if (report.error) console.warn(`[backfill] ${when}: incomplete:`, report.error);
+      else console.log(`[backfill] ${when}: ${report.inserted} inserted, ${report.duplicates} already known`);
+    })
+    .catch((error) => console.warn(`[backfill] ${when}: failed:`, error));
+}
+
+// Registered before polling starts, so a transition at the first tick (a trial answering at startup) is seen.
+if (repository) {
+  const catchUpOnResume = new CatchUpOnResume(spotifyGate, () => runCatchUp('after the pause'));
+  nowPlaying.on('tick', (snapshot: Snapshot) => catchUpOnResume.tick(snapshot));
+}
 
 // ---------------------------------------------------------------------------
 
@@ -1762,15 +1777,7 @@ function startRecording(): void {
 
   // Backfill after the server is listening, so a slow or failing Spotify call never delays the
   // UI becoming available (BR-5.6).
-  if (repository) {
-    void new RecentlyPlayedBackfill(webApi, repository)
-      .run()
-      .then((report) => {
-        if (report.error) console.warn('[backfill] incomplete:', report.error);
-        else console.log(`[backfill] ${report.inserted} inserted, ${report.duplicates} already known`);
-      })
-      .catch((error) => console.warn('[backfill] failed:', error));
-  }
+  runCatchUp('at startup');
 }
 
 startRecording();
@@ -1836,6 +1843,7 @@ function closeHistory(): void {
 
   try {
     observer?.flush();
+    gapRecorder?.shutdown(Date.now());
     repository?.close();
   } catch (error) {
     console.error('[history] shutdown flush failed:', error);

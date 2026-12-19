@@ -21,6 +21,7 @@ import type {
   PlayRecord,
   PlayTimePoint,
   TrackPlayStats,
+  ObservationGapRecord,
 } from './types.js';
 
 export interface HistoryRepository {
@@ -129,6 +130,12 @@ export interface HistoryRepository {
 
   /** Plays lost to a persistence failure (BR-3.9) — counted, never silently dropped. */
   recordGap(): void;
+
+  /**
+   * U12 (BR-108.5): every interval in which the app was not observing that overlaps `[fromIso, toIso]` (null =
+   * unbounded), oldest first. An open gap overlaps everything after its start.
+   */
+  observationGaps(fromIso: string | null, toIso: string | null): ObservationGapRecord[];
 
   /**
    * How often a track has come up, split by outcome. Backs the now-playing statistics panel.

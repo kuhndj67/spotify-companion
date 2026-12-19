@@ -16,6 +16,7 @@
  */
 
 import type { SpotifyWebApiClient } from '../spotify/webApiClient.js';
+import { SpotifyPausedError } from '../spotify/SpotifyGate.js';
 import type { HistoryRepository } from './HistoryRepository.js';
 import { CLASSIFIER_VERSION } from './outcomeClassifier.js';
 import type { NewPlayRecord } from './types.js';
@@ -46,6 +47,8 @@ export interface BackfillReport {
   inserted: number;
   duplicates: number;
   error: string | null;
+  /** U12 (BR-100.4): the gate was closed, so nothing was asked. Not an error: the catch-up after Resume covers it. */
+  notAttempted: boolean;
 }
 
 /** Two plays of the same track ending within this window are the same event (BR-5.4). */
@@ -77,14 +80,18 @@ export class RecentlyPlayedBackfill {
   }
 
   async run(limit = 50): Promise<BackfillReport> {
-    const report: BackfillReport = { fetched: 0, inserted: 0, duplicates: 0, error: null };
+    const report: BackfillReport = { fetched: 0, inserted: 0, duplicates: 0, error: null, notAttempted: false };
 
     let response: RecentlyPlayedResponse | null;
     try {
-      response = await this.#api.get<RecentlyPlayedResponse>('/me/player/recently-played', {
+      response = await this.#api.get<RecentlyPlayedResponse>('/me/player/recently-played', 'catch-up', {
         limit: String(limit),
       });
     } catch (error) {
+      if (error instanceof SpotifyPausedError) {
+        report.notAttempted = true;
+        return report;
+      }
       // BR-5.6: non-fatal. The app starts regardless — a missing backfill is a gap in the data,
       // not a reason to have no app.
       report.error = error instanceof Error ? error.message : String(error);

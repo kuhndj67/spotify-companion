@@ -20,6 +20,7 @@
  */
 
 import type { SpotifyWebApiClient } from '../spotify/webApiClient.js';
+import { SpotifyPausedError } from '../spotify/SpotifyGate.js';
 import type { LabelRepository } from './LabelRepository.js';
 import type { LabelCache } from './LabelCache.js';
 import type { LabelEnrichmentService } from './LabelEnrichmentService.js';
@@ -128,9 +129,12 @@ export class LabelBackfillJob {
 
     for (const [trackId] of byTrack) {
       try {
-        const track = await this.#api.get<{ external_ids?: { isrc?: string } }>(`/tracks/${trackId}`);
+        const track = await this.#api.get<{ external_ids?: { isrc?: string } }>(`/tracks/${trackId}`, 'label-isrc');
         if (track?.external_ids?.isrc) report.isrcsRecovered += 1;
-      } catch {
+      } catch (error) {
+        // U12 (BR-100.4, 100.5): the gate is closed. Not an error, and every further lookup would be denied too, so the
+        // Spotify part of the sweep stops here; the MusicBrainz part (no gate) carries on.
+        if (error instanceof SpotifyPausedError) return;
         report.errors += 1;
       }
     }

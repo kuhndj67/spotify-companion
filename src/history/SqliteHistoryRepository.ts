@@ -16,6 +16,8 @@
  *    pruning arrives. SQLite defaults this off, which is a well-known trap.
  */
 
+import type { GapCause, GapRow } from './observationGap.js';
+import type { ObservationGapRecord } from './types.js';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -617,6 +619,59 @@ export class SqliteHistoryRepository implements HistoryRepository, LabelReposito
       unknownSkipSource: count('SELECT COUNT(*) AS n FROM play WHERE skip_source IS NULL'),
       countedGaps: count('SELECT COUNT(*) AS n FROM recording_gap'),
     };
+  }
+
+  // ==========================================================================
+  // U12 (BR-108): observation_gap — when the app was not watching. Written by ObservationGapRecorder only.
+  // ==========================================================================
+
+  openObservationGap(row: GapRow): number {
+    const result = this.#db
+      .prepare('INSERT INTO observation_gap (started_at, causes, spotify_reason, spotify_until) VALUES (?, ?, ?, ?)')
+      .run(row.startedAt, row.causes.join(','), row.spotifyReason, row.spotifyUntil);
+    return Number(result.lastInsertRowid);
+  }
+
+  updateObservationGap(id: number, row: GapRow): void {
+    this.#db
+      .prepare('UPDATE observation_gap SET causes = ?, spotify_reason = ?, spotify_until = ? WHERE id = ? AND ended_at IS NULL')
+      .run(row.causes.join(','), row.spotifyReason, row.spotifyUntil, id);
+  }
+
+  closeObservationGap(id: number, endedAt: string, inferred: boolean): void {
+    this.#db
+      .prepare('UPDATE observation_gap SET ended_at = MAX(started_at, ?), end_inferred = ? WHERE id = ? AND ended_at IS NULL')
+      .run(endedAt, inferred ? 1 : 0, id);
+  }
+
+  findOpenObservationGap(): { id: number; startedAt: string } | null {
+    const row = this.#db.prepare('SELECT id, started_at FROM observation_gap WHERE ended_at IS NULL').get() as
+      | { id: number; started_at: string }
+      | undefined;
+    return row ? { id: row.id, startedAt: row.started_at } : null;
+  }
+
+  /** Every gap that overlaps `[fromIso, toIso]` (either bound null = unbounded), oldest first; an open gap overlaps. */
+  observationGaps(fromIso: string | null, toIso: string | null): ObservationGapRecord[] {
+    const rows = this.#db
+      .prepare(
+        `SELECT id, started_at, ended_at, end_inferred, causes, spotify_reason, spotify_until FROM observation_gap
+          WHERE (? IS NULL OR ended_at IS NULL OR ended_at >= ?) AND (? IS NULL OR started_at <= ?)
+          ORDER BY started_at, id`,
+      )
+      .all(fromIso, fromIso, toIso, toIso) as {
+      id: number; started_at: string; ended_at: string | null; end_inferred: number;
+      causes: string; spotify_reason: string | null; spotify_until: string | null;
+    }[];
+    return rows.map((r) => ({
+      id: r.id,
+      startedAt: r.started_at,
+      endedAt: r.ended_at,
+      endInferred: r.end_inferred === 1,
+      causes: r.causes.split(',').filter((c) => c !== '') as GapCause[],
+      spotifyReason: r.spotify_reason,
+      spotifyUntil: r.spotify_until,
+    }));
   }
 
   recordGap(): void {

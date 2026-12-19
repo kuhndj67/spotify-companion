@@ -67,6 +67,7 @@ import { MAJOR_ROOTS } from './musicbrainz/majorRootList.js';
 import { isrcPrefixVote } from './musicbrainz/isrcPrefix.js';
 import { LABEL_CLASSIFIER_VERSION } from './musicbrainz/LabelEnrichmentService.js';
 import { UNKNOWN_VERSION } from './version.js';
+import { describeConnection, type ConnectionView } from './spotify/connection.js';
 import {
   trendWindow,
   weeklyBuckets,
@@ -180,6 +181,16 @@ export interface ApiDeps {
    * (BR-88.2). Admission (`decideAccess`) runs before this router; the open routes are listed there.
    */
   auth?: AuthRoutesDeps | null;
+  /** U12 (LC-108): the Spotify connection's gate. Absent → its routes answer `503`. */
+  spotifyConnection?: SpotifyConnectionControl | null;
+}
+
+/** U12: what the routes may do to the gate. `SpotifyGate` satisfies it. */
+export interface SpotifyConnectionControl {
+  view(): ConnectionView;
+  pause(): { readonly saved: boolean; readonly view: ConnectionView };
+  resume(): { readonly ok: true; readonly view: ConnectionView } | { readonly ok: false; readonly reason: string; readonly view: ConnectionView };
+  readonly unreadableDetail: string | null;
 }
 
 /**
@@ -902,6 +913,53 @@ export function createApi(deps: ApiDeps): Router {
     if (typeof enabled !== 'boolean') return void res.status(400).json({ error: '`enabled` must be true or false.' });
     deps.updateChecker.setEnabled(enabled);
     res.json(deps.updateChecker.result());
+  });
+
+  // -- U12: the Spotify connection (FR-83, BR-102) -----------------------------
+  //
+  // The body is the gate's view (ISO times, so the page renders them in the reader's zone), the sentence (times in
+  // UTC: the server does not know that zone) and, after an unreadable start, why. Every answer is the gate's state AS
+  // IT STANDS, which is what the doors obey: never an echo of the request.
+  const connectionPayload = (control: SpotifyConnectionControl) => {
+    const view = control.view();
+    return {
+      ...view,
+      sentence: describeConnection(view, Date.parse(deps.now()), (iso) => `${iso.slice(11, 16)} UTC`),
+      unreadableDetail: control.unreadableDetail,
+    };
+  };
+
+  router.get('/api/spotify-connection', (_req, res) => {
+    if (!deps.spotifyConnection) return void res.status(503).json({ error: 'The Spotify connection control is unavailable.' });
+    res.json(connectionPayload(deps.spotifyConnection));
+  });
+
+  /**
+   * Pause or resume (BR-102). ⚠️ Exactly `{"action":"pause"}` or `{"action":"resume"}`, nothing more: this switch stops
+   * the app recording, so a near-miss body (`{"action":"Pause"}`, `{"pause":true}`, an extra field) is a `400`, never a
+   * guess. *Pause* always takes effect (sending nothing is the safe direction); unsaved, the sentence says a restart
+   * would resume. *Resume* takes effect only once saved; otherwise `503` and the gate stays closed (BR-102.3).
+   */
+  router.post('/api/spotify-connection', (req, res) => {
+    if (!deps.spotifyConnection) return void res.status(503).json({ error: 'The Spotify connection control is unavailable.' });
+    const body: unknown = req.body;
+    const keys = body !== null && typeof body === 'object' && !Array.isArray(body) ? Object.keys(body) : null;
+    const action = keys?.length === 1 && keys[0] === 'action' ? (body as { action: unknown }).action : undefined;
+    if (action !== 'pause' && action !== 'resume') {
+      return void res.status(400).json({ error: 'The body must be exactly {"action":"pause"} or {"action":"resume"}.' });
+    }
+    if (action === 'pause') {
+      deps.spotifyConnection.pause();
+      return void res.json(connectionPayload(deps.spotifyConnection));
+    }
+    const result = deps.spotifyConnection.resume();
+    if (!result.ok) {
+      return void res.status(503).json({
+        ...connectionPayload(deps.spotifyConnection),
+        error: `Not resumed: the state could not be saved (${result.reason}). The connection stays closed.`,
+      });
+    }
+    res.json(connectionPayload(deps.spotifyConnection));
   });
 
   /** FR-82 (BR-87.5): the reminder switch. */

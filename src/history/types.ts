@@ -43,7 +43,18 @@ export type CloseReason =
   | 'track-change'
   | 'pause-idle'
   | 'playback-stopped'
-  | 'app-shutdown';
+  | 'app-shutdown'
+  /**
+   * U12 (BR-107.4): the Spotify connection was paused (by the owner, or waiting out Spotify's own wait), so the app
+   * stopped looking. Ended at the last sample. Classifies like `app-shutdown`: `completed` at or above the threshold,
+   * else `unknown`, never `skipped` (BR-107.5).
+   */
+  | 'observation-paused'
+  /**
+   * U12 (BR-107.3): no sample for longer than `OBSERVATION_LOST_AFTER_MS` (Spotify errors, a long backoff). Ended at
+   * the last sample. A track change across such a gap could otherwise be read as a skip the listener never made.
+   */
+  | 'observation-lost';
 
 /** One poll sample. Immutable: observations are facts, and nothing may rewrite them. */
 export interface Observation {
@@ -310,6 +321,22 @@ export interface HistoryFilter {
  * assumption they have to make. R2's missing-data bias is correlated with the variable being
  * measured, so its size has to be visible.
  */
+/**
+ * One `observation_gap` row as read back (U12, BR-108): an interval in which the app was NOT observing playback.
+ * Exported beside the coverage counts so a gap in the plays is never read as "nothing was played" (BR-108.5).
+ */
+export interface ObservationGapRecord {
+  readonly id: number;
+  readonly startedAt: string;
+  /** null while the gap is still open. */
+  readonly endedAt: string | null;
+  /** The end is the next start, after a stop that never closed it: when the app stopped is not known. */
+  readonly endInferred: boolean;
+  readonly causes: readonly ('errors' | 'paused' | 'spotify-wait' | 'unreadable-state')[];
+  readonly spotifyReason: string | null;
+  readonly spotifyUntil: string | null;
+}
+
 export interface CoverageStats {
   totalPlays: number;
   byOutcome: Record<PlayOutcome, number>;

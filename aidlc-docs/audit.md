@@ -1396,3 +1396,26 @@ anonymous manifest HTTP 200).
 - `1.0.0-beta.11` set; release notes drafted (code summary). No push, no tag, no release. Machine 2 unchanged
   (`beta.10`, running at 7 s).
 
+
+## 2026-12-18 — U12 Build & Test: Q4 on Machine 2's history, and the `:3011` rehearsal
+
+- **Owner**: *"push the branch and open the PR"* (PR #38, every check green), merged #38, then *"merged #38, start Build
+  & Test"* and *"backup is at D:\Software\spotify-backups\"* (a Machine 2 **Create backup** archive, kept outside the
+  repository).
+- **Q4, measured read-only on a scratchpad copy** (SHA-256 matched the manifest; the query first reproduced the local
+  result as a control): 2,032 live plays; **7** match one missed poll (663, 1102, 1317, and 1817, 1826, 1844 on
+  2026-11-13, 1919 on 2026-11-19), all `unknown`. No row changed. Machine 2's lockout times were not given, so no window
+  count was made.
+- **Rehearsal** (IN-U12-4, IN-U12-5; placeholder credentials, `--poll-ms 5000`): the archive restored through `:3011`'s
+  own *Restore backup*; before-change backup (migration 8→9) kept and verified; schema 9; 2,251 plays and 2,548
+  decisions, equal. Hand checks passed. Exception: the catch-up and the gap closing after Resume, which need a real
+  answer and wait for the live acceptance. Diagnostics' Web API steps were seen as skip only with a fake but complete
+  credentials file, copied back before resuming. `verify:down` proved the live deployment unchanged.
+- **Found**: IN-U12-4 step 3's reason for the 5 s poll is wrong. A paused poll loop knocks at no door, so denials come
+  from the other callers. The code follows the approved FD; the sentence is not changed, for the owner. Two minor,
+  pre-existing display items (summary §5.3).
+- **Not done**: the release (IN-U12-6) waits for the owner's go-ahead. Machine 2 unchanged.
+- **Release** (owner: *"push the branch and open the PR, then run the release"*): PR #39 opened with these records.
+  `npm run release -- --apply --no-deploy` run from `main` at `3b7165e`, not the B&T branch: beta.10 sits on a `main`
+  merge commit, and the branch adds records only. Verify green, image built, healthy on `:3011`, `verify:down` proved
+  the live deployment unchanged. Tag `v1.0.0-beta.11` created, **not pushed**. Machine 2 unchanged.

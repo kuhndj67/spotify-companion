@@ -2,7 +2,7 @@
 
 **The single entry point for U12.** Read this, then the current stage's document.
 
-## ▶ Current state (2026-12-18) — Build & Test, on branch `u12-build-and-test` (from `main` after PR #38)
+## ▶ Current state (2026-12-19) — `1.0.0-beta.11` released and live on Machine 2; live acceptance open
 
 Record: [`../build-and-test/u12-build-and-test-summary.md`](../build-and-test/u12-build-and-test-summary.md). ✅ Q4 measured
 on a read-only copy of Machine 2's history (7 rows match one missed poll: 663, 1102, 1317, 1817, 1826, 1844, 1919; no row
@@ -10,13 +10,14 @@ changed). ✅ The `:3011` rehearsal with Machine 2's archive: restore, before-ch
 the six hand checks pass, except that the catch-up and the gap closing after Resume need a real answer (live acceptance).
 `verify:down` proved the live deployment unchanged.
 
-✅ Released here 2026-12-18: tag `v1.0.0-beta.11` on `3b7165e` (`main`), **not pushed**; PR #39 holds these records.
-**Next, the owner's**: `git push origin v1.0.0-beta.11` (CI publishes the image), a GitHub Release from the notes in
-`code/code-summary.md`, and Machine 2's `image:` line. Then the live acceptance at the next real lockout. ⚠️ Still awaiting the owner: the ISRC
+✅ Released: tag `v1.0.0-beta.11` on `3b7165e`, pushed by the owner 2026-12-19; image published by CI; GitHub Release
+created. ✅ Deployed to Machine 2 through the deploy task (the first try hit a transient refusal from GitHub's layer
+server; the second answered healthy). Before-change backup and migration 8 → 9 seen in its log (B&T summary §6).
+**Next**: the live acceptance at the next real lockout. ⚠️ Still awaiting the owner: the ISRC
 recovery that never stores what it fetches; the liked set after a closed start; one wrong sentence in IN-U12-4 step 3
 (B&T summary §5.1).
 
-Machine 2: `1.0.0-beta.10`, polling at 7 s.
+Machine 2: `1.0.0-beta.11`, running, polling at 7 s.
 
 ## Earlier
 

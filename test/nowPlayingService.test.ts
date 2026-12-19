@@ -12,6 +12,9 @@ import { once } from 'node:events';
 import type { SpotifyMcpClient } from '../src/mcp/spotifyMcpClient.js';
 import type { EnrichmentService, Enrichment } from '../src/spotify/enrichment.js';
 import type { NowPlaying } from '../src/mcp/parseNowPlaying.js';
+import type { PollGate, Snapshot } from '../src/nowPlayingService.js';
+import type { ConnectionLoad } from '../src/spotify/ConnectionStateStore.js';
+import type { ConnectionMode, ConnectionState } from '../src/spotify/connection.js';
 
 // config.ts reads the environment once at import, and node:test gives each file its own
 // process — so shortening the poll interval here affects only this suite. Without it the
@@ -24,6 +27,15 @@ const { NowPlayingService } = await import('../src/nowPlayingService.js');
 // ⚠️ Dynamic too, and for the same reason: a STATIC import of the client loads config.ts before the line above
 // sets the interval, and the change-detection tests then see one poll and fail (found 2026-10-08).
 const { CredentialsDirectoryError, McpToolError } = await import('../src/mcp/spotifyMcpClient.js');
+const { SpotifyGate, SpotifyPausedError } = await import('../src/spotify/SpotifyGate.js');
+
+/** U12: a gate that is always open, for the tests that predate it. */
+const OPEN_GATE: PollGate = {
+  mode: () => 'running',
+  view: () => ({ mode: 'running', since: null, until: null, reason: null, saved: true, stayPausedAfterWait: false }),
+  trialAnswered: () => {},
+  onModeChange: () => {},
+};
 
 /** Long enough for several poll cycles plus the async enrichment hop. */
 const SEVERAL_POLLS = POLL_MS * 12;
@@ -99,7 +111,7 @@ function makeService(options: {
     },
   } as unknown as EnrichmentService;
 
-  return new NowPlayingService(mcp, enrichmentService);
+  return new NowPlayingService(mcp, enrichmentService, OPEN_GATE);
 }
 
 /** Collects every event of one type until the service is stopped. */
@@ -194,7 +206,7 @@ describe('NowPlayingService', () => {
     const gate = new Promise<void>((resolve) => (release = resolve));
     // Hold the first poll open inside "the MCP call".
     const mcp = { getNowPlaying: async () => { await gate; return null; } };
-    const held = new NowPlayingService(mcp as unknown as SpotifyMcpClient, { get: () => undefined } as unknown as EnrichmentService);
+    const held = new NowPlayingService(mcp as unknown as SpotifyMcpClient, { get: () => undefined } as unknown as EnrichmentService, OPEN_GATE);
     held.start();
     let paused = false;
     const pausing = held.pause().then(() => (paused = true));
@@ -327,7 +339,7 @@ describe('NFR-17 — the poll backs off while Spotify refuses it (2026-10-23)', 
       },
     } as unknown as SpotifyMcpClient;
     const enrichmentService = { get: () => undefined, fetch: async () => enrichment() } as unknown as EnrichmentService;
-    const service = new NowPlayingService(mcp, enrichmentService, { rateLimitStepsMs: steps });
+    const service = new NowPlayingService(mcp, enrichmentService, OPEN_GATE, { rateLimitStepsMs: steps });
     return { service, calls: () => calls };
   }
 
@@ -358,5 +370,131 @@ describe('NFR-17 — the poll backs off while Spotify refuses it (2026-10-23)', 
     s.service.stop();
     assert.ok(s.calls() > 8, `expected the normal cadence after recovery, got ${s.calls()} calls`);
     assert.deepEqual(s.service.current, { playing: false });
+  });
+});
+
+describe('U12 Step 11 (LC-103; BR-104, 106): the poll while the gate is closed', () => {
+  const REFUSAL = 'Error getting current track: The app has exceeded its rate limits.';
+  const HOUR = 3_600_000;
+
+  function realGate(initial: ConnectionLoad) {
+    return new SpotifyGate({ load: () => initial, save: () => ({ ok: true }) }, { log: () => {} });
+  }
+  const state = (s: Partial<ConnectionState>): ConnectionLoad => ({
+    source: 'file',
+    state: { version: 1, manualPause: null, spotifyWait: null, ...s },
+  });
+  const wait = (untilMs: number) => ({
+    until: new Date(untilMs).toISOString(), receivedAt: new Date(untilMs - HOUR).toISOString(),
+    status: 429, reason: 'quota exceeded', source: 'direct' as const,
+  });
+
+  function counting(gate: PollGate, respond: () => NowPlaying | null | Error = () => null, steps: readonly number[] = [10_000]) {
+    let calls = 0;
+    const mcp = {
+      async getNowPlaying() {
+        calls++;
+        const r = respond();
+        if (r instanceof Error) throw r;
+        return r;
+      },
+    } as unknown as SpotifyMcpClient;
+    const enrichmentService = { get: () => undefined, fetch: async () => enrichment() } as unknown as EnrichmentService;
+    const service = new NowPlayingService(mcp, enrichmentService, gate, { rateLimitStepsMs: steps });
+    const ticks: Snapshot[] = [];
+    service.on('tick', (t: Snapshot) => ticks.push(t));
+    return { service, ticks, calls: () => calls };
+  }
+
+  for (const [name, load, mode] of [
+    ['paused by hand', state({ manualPause: { since: new Date().toISOString() } }), 'paused'],
+    ["Spotify's wait", state({ spotifyWait: wait(Date.now() + HOUR) }), 'waiting'],
+    ['an unreadable state file', { source: 'unreadable', detail: 'truncated' }, 'unreadable'],
+  ] as const) {
+    it(`⭐ ${name}: many ticks at the base interval, zero connector calls, each a paused snapshot`, async () => {
+      const s = counting(realGate(load as ConnectionLoad));
+      s.service.start();
+      await settle(POLL_MS * 30);
+      s.service.stop();
+      assert.equal(s.calls(), 0);
+      assert.ok(s.ticks.length > 5, `the heartbeat continues: ${s.ticks.length} ticks`);
+      for (const t of s.ticks) {
+        assert.ok('paused' in t, JSON.stringify(t));
+        assert.equal(t.paused.mode, mode);
+      }
+    });
+  }
+
+  it('⭐ trial (a past wait): one poll; its answer opens the gate, and polling continues', async () => {
+    const gate = realGate(state({ spotifyWait: wait(Date.now() - 1000) }));
+    assert.equal(gate.mode(), 'trial');
+    const s = counting(gate);
+    s.service.start();
+    await settle(POLL_MS * 30);
+    s.service.stop();
+    assert.equal(gate.mode(), 'running');
+    assert.deepEqual(s.ticks[0], { playing: false }, 'the trial tick polled; it was not a paused tick');
+    assert.ok(s.calls() > 5);
+  });
+
+  it('trial whose poll is refused: one call, the trial is NOT answered (the gate stays shut for the read to decide)', async () => {
+    let answered = 0;
+    let mode: ConnectionMode = 'trial';
+    const gate: PollGate = {
+      mode: () => mode,
+      view: () => ({ mode, since: null, until: null, reason: null, saved: true, stayPausedAfterWait: false }),
+      trialAnswered: () => { answered++; },
+      onModeChange: () => {},
+    };
+    const s = counting(gate, () => { mode = 'waiting'; return new McpToolError('getNowPlaying', REFUSAL); });
+    s.service.start();
+    await settle(POLL_MS * 30);
+    s.service.stop();
+    assert.equal(s.calls(), 1);
+    assert.equal(answered, 0);
+  });
+
+  it('a pause between ticks shows at once (not after a 10 s backoff); Resume resets NFR-17 (BR-106.3)', async () => {
+    const gate = realGate({ source: 'missing', state: { version: 1, manualPause: null, spotifyWait: null } });
+    const s = counting(gate, () => new McpToolError('getNowPlaying', REFUSAL), [10_000, 20_000]);
+    s.service.start();
+    await settle(POLL_MS * 4);
+    assert.equal(s.calls(), 1);
+    assert.match((s.service.current as { error: string }).error, /Next try in 10 s/);
+
+    gate.pause();
+    await settle(POLL_MS * 4);
+    assert.ok('paused' in s.service.current, 'the paused snapshot did not wait for the backoff timer');
+
+    gate.resume();
+    await settle(POLL_MS * 4);
+    s.service.stop();
+    assert.equal(s.calls(), 2, 'Resume polls once its interval has passed, not after the 10 s backoff');
+    assert.match((s.service.current as unknown as { error: string }).error, /Next try in 10 s/, 'refusal count reset: not 20 s');
+  });
+
+  it("U7's quiesce composes: after pause()/resume() the first tick still asks the gate (BR-106.2)", async () => {
+    const gate = realGate(state({ manualPause: { since: new Date().toISOString() } }));
+    const s = counting(gate);
+    await s.service.pause();
+    s.service.resume();
+    await settle(POLL_MS * 10);
+    s.service.stop();
+    assert.equal(s.calls(), 0);
+    assert.ok(s.ticks.length > 0 && s.ticks.every((t) => 'paused' in t));
+  });
+
+  it('a denial at the door (the gate closed after the mode check) is a paused tick, not "could not reach"', async () => {
+    const gate: PollGate = {
+      mode: () => 'running',
+      view: () => ({ mode: 'paused', since: new Date().toISOString(), until: null, reason: null, saved: true, stayPausedAfterWait: false }),
+      trialAnswered: () => {},
+      onModeChange: () => {},
+    };
+    const s = counting(gate, () => new SpotifyPausedError('paused', 'connector', 'poll', null));
+    s.service.start();
+    await settle(POLL_MS * 2);
+    s.service.stop();
+    assert.ok('paused' in s.service.current, JSON.stringify(s.service.current));
   });
 });

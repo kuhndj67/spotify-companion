@@ -57,9 +57,13 @@ export type PollOutcome = 'playing' | 'idle' | 'error';
  * The one place a now-playing snapshot becomes a poll outcome (P-55, PBT-65). Structural, so this pure module
  * need not import the impure poll service: an error snapshot carries `error`, a playing one `playing: true`.
  * ⚠️ `error` is checked FIRST — that ordering is the fix for F5/F6.
+ *
+ * U12: a `paused` snapshot is **not a poll**. The gate was closed and nothing was sent, so it is neither idle (which
+ * says the instrument is alive and the listener is not listening) nor a request for M2's counts.
  */
-export function pollOutcomeOf(snapshot: object): PollOutcome {
+export function pollOutcomeOf(snapshot: object): PollOutcome | 'not-polled' {
   if ('error' in snapshot) return 'error';
+  if ('paused' in snapshot) return 'not-polled';
   return (snapshot as { playing?: unknown }).playing === true ? 'playing' : 'idle';
 }
 

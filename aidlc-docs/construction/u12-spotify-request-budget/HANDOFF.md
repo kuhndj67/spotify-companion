@@ -8,7 +8,8 @@ Plan: [`plans/u12-code-generation-plan.md`](../plans/u12-code-generation-plan.md
 (Part A: `src/spotify/connection.ts`, `ConnectionStateStore.ts`, `SpotifyGate.ts`; PBT-101…106, 108). Steps 4–7 done (Part B:
 all three doors ask the gate, built in `server.ts`; the structural guard). Steps 8–9 done (the
 error-tick defect fixed, seen failing first; schema 9 and the gap recorder). Step 10 done (gaps in the export):
-**Part C done. Next: Step 11** (Part D, wiring). Not deployable until Part D is done.
+**Part C done.** Step 11 done (the poll loop asks the gate). **Next: Step 12** (callers). Not deployable until Part D
+is done.
 
 Machine 2 (2026-12-18, through the deploy task): recreated by the owner's request, running and healthy on
 `1.0.0-beta.10` with `POLL_INTERVAL_MS=7000`.

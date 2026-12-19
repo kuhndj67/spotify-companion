@@ -147,7 +147,7 @@ const spotify = new SpotifyMcpClient({
 const webApi = new SpotifyWebApiClient(spotifyGate);
 spotifyGate.setReasonReader(() => webApi.readRefusal());
 const enrichment = new EnrichmentService(webApi);
-const nowPlaying = new NowPlayingService(spotify, enrichment);
+const nowPlaying = new NowPlayingService(spotify, enrichment, spotifyGate);
 
 // -- U1: listening history ---------------------------------------------------
 //
@@ -1591,6 +1591,9 @@ function recordPollMetrics(snapshot: Snapshot): void {
   // U7 (P-55, BR-58.3): three outcomes. A Spotify error — including one the MCP server returned as TEXT, now an
   // error snapshot (FR-71) — is neither playing nor idle, and it is an MCP error for M2.
   const outcome = pollOutcomeOf(snapshot);
+  // U12: the gate was closed and nothing was sent: no poll to count, no request for M2 (a paused tick counted as an
+  // `ok` connector request would show traffic while the app is silent).
+  if (outcome === 'not-polled') return;
   const errored = outcome === 'error';
   const playing = outcome === 'playing';
 

@@ -195,6 +195,8 @@ describe('pollOutcomeOf — PBT-65, the snapshot shapes the poll service really 
 
   it('nothing playing is idle; a track is playing', () => {
     assert.equal(pollOutcomeOf({ playing: false }), 'idle');
+    // U12: a paused tick sent nothing. Counted as idle it would say "alive, not listening" while the app is silent.
+    assert.equal(pollOutcomeOf({ paused: { mode: 'paused', since: null, until: null, reason: null, saved: true, stayPausedAfterWait: false } }), 'not-polled');
     assert.equal(pollOutcomeOf({ playing: true, trackId: 'abc' }), 'playing');
   });
 });

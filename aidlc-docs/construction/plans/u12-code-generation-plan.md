@@ -168,10 +168,26 @@ Each step lists what it builds, its tests, and the design it implements. Paths a
 
 ### Part D — Wiring
 
-- [ ] **Step 11 — The poll loop** (LC-103): closed modes publish `{ paused: PauseView }` at the base interval with
+- [x] **Step 11 — The poll loop** (LC-103): closed modes publish `{ paused: PauseView }` at the base interval with
   no call; `trial` polls once; NFR-17 state reset on resume; U7's quiesce unchanged. Test: N ticks while paused →
   zero connector calls; `trial` → one. Every `'error' in snapshot` branch in `src/` reviewed for the new variant.
   *BR-104, 106.*
+  Done 2026-12-18: `NowPlayingService` takes a `PollGate` (mode, view, trialAnswered, onModeChange; required, so no
+  construction can forget it). A closed mode publishes `{ paused }` with no call, at the base interval, leaving
+  NFR-17's state alone; `trial` polls and an answer calls `trialAnswered()`; a change to `running` resets the
+  backoff; a mode change between ticks re-times the next tick to one base interval after the last request (at once
+  if passed), so neither a pause nor a Resume waits out a 10 min backoff and toggling cannot poll faster. A
+  `SpotifyPausedError` from the door (the gate closed after the mode check) is a paused tick, not "could not reach".
+  `pollOutcomeOf` gains `not-polled` for a paused snapshot and `recordPollMetrics` returns on it: before, a paused
+  tick counted as an idle poll **and** an `ok` connector request (traffic shown while silent); the compiler now
+  refuses the server without that return. Branch review: `/api/now-playing` answers 200 for paused (not an upstream
+  failure, deliberately); the `!('playing' in …)` branches, observer, gap recorder and signature already handle it;
+  the indicator (`server.ts` `spotifyIndicator`, `public/app.js`) is Step 14's. Tests: 8 in `nowPlayingService`
+  (three closed modes × many ticks → 0 calls; trial → one poll, gate opens; refused trial not answered; pause shows
+  without the backoff, Resume resets it; U7 composes; door denial) and `nowPlayingRetiming.test.ts` (own file at a
+  60 ms interval: at 5 ms Windows' ~15 ms timer tick hid the mutant `#schedule(0)`, measured). Mutations: 9 caught.
+  One branch removed instead of tested: "a closed mode publishes at once" differed from "within one interval" by
+  less than the timer tick, so the simpler rule stands.
 - [ ] **Step 12 — Callers** (LC-107): each catches `SpotifyPausedError` first and treats it as *not attempted*:
   enrichment, liked set (and `/api/liked/refresh`), catch-up, label sweep ISRC lookup, playback context, skip drain,
   Diagnostics steps (`skip`, *"not checked: paused"*, plus the *Spotify connection* step). The catch-up once per

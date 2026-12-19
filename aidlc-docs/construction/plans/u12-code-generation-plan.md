@@ -208,10 +208,22 @@ Each step lists what it builds, its tests, and the design it implements. Paths a
   ⚠️ **Found, pre-existing, not changed** (owner's decision): `LabelBackfillJob.#recoverIsrcs` sends one
   `GET /tracks/{id}` per track needing an ISRC (up to 25 per sweep) and **never stores the ISRC**: it only counts it.
   The same plays come back every sweep and cost the same requests again. No test covered the method.
-- [ ] **Step 13 — Startup and routes** (LC-108 part): `server.ts` loads the state **before** `nowPlaying.start()`,
+- [x] **Step 13 — Startup and routes** (LC-108 part): `server.ts` loads the state **before** `nowPlaying.start()`,
   the catch-up, the liked set and the sweep (P-108); the gate is injected into the three doors; `GET`/`POST
   /api/spotify-connection` in `api.ts` (exact `{"action": …}`, `400` otherwise, `503` with state read back). Tests:
   startup with a paused file and recording fakes on all doors → zero requests; route tests. *BR-102, 105.2.*
+  Done 2026-12-18. Startup: the gate was already built from the file above the doors (Step 6); now pinned by a
+  structural check (`new SpotifyGate(` above the three door constructions, `nowPlaying.start()`, the liked-set refresh,
+  the startup catch-up and the sweep). `api.ts`: `GET /api/spotify-connection` (the view with ISO times, the sentence
+  in UTC, `unreadableDetail`) and `POST` (exactly one key, `action`, `pause`|`resume`, else `400`; Pause always
+  `200`, `saved: false` when unwritten; an unsaved Resume `503` with the gate's state and why); `spotifyConnection`
+  is an optional dependency (absent → `503`), as U10's are; `server.ts` passes the gate. Tests:
+  `spotifyStartupClosed.test.ts` (real store on a real file, real gate and doors on recording transports, every
+  startup action run: paused, waiting, truncated, wrong type → 0 requests, 0 connector calls; control: no file →
+  traffic) and `spotifyConnectionRoutes.test.ts` (6). 7 mutations caught.
+  ⚠️ **Not covered by the design** (owner's decision): after a start **in** a closed mode, the startup liked-set refresh
+  is denied and nothing refreshes it on Resume (BR-109 names only the catch-up); it waits for the label interval
+  (6 h by default), and liked status records as unknown until then.
 
 ### Part E — Screen and documents
 

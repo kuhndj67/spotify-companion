@@ -1141,6 +1141,8 @@ app.use(
     backupReminder,
     backupStatus: () => backupStatusView(),
     onBackupDownloaded: () => backupReminder.recordDownload(),
+    // U12 (LC-108): Pause / Resume.
+    spotifyConnection: spotifyGate,
   }),
 );
 

@@ -2,24 +2,24 @@
 
 **The single entry point for U12.** Read this, then the current stage's document.
 
-## ▶ Current state (2026-12-18) — Code Generation, on branch `u12-code-generation` (from `main` after PR #36)
+## ▶ Current state (2026-12-18) — Build & Test, on branch `u12-build-and-test` (from `main` after PR #38)
 
-Plan: [`plans/u12-code-generation-plan.md`](../plans/u12-code-generation-plan.md), 16 steps, approved. **All 16 steps
-done** (2026-12-18), one commit each, `npm run verify` green after each (last: 2,167 pass, 0 fail, 0 cancelled). Overview,
-defects found and the release-notes draft: [`code/code-summary.md`](code/code-summary.md). Version `1.0.0-beta.11` set in
-the version sources and the install guides; **no tag, no release**. The branch is **not pushed**.
+Record: [`../build-and-test/u12-build-and-test-summary.md`](../build-and-test/u12-build-and-test-summary.md). ✅ Q4 measured
+on a read-only copy of Machine 2's history (7 rows match one missed poll: 663, 1102, 1317, 1817, 1826, 1844, 1919; no row
+changed). ✅ The `:3011` rehearsal with Machine 2's archive: restore, before-change backup verified, schema 9, counts equal;
+the six hand checks pass, except that the catch-up and the gap closing after Resume need a real answer (live acceptance).
+`verify:down` proved the live deployment unchanged.
 
-**Next**: the owner reviews Code Generation; then Build & Test (plan, *After Code Generation*). ⚠️ Two findings await the
-owner (code summary, *Not done here*): the label sweep's ISRC recovery never stores what it fetches; a start in a closed
-mode leaves the liked set unloaded until the label interval.
+**Next**: IN-U12-6, **on the owner's go-ahead**: `npm run release -- --apply --no-deploy`, then the owner's tag push and
+Machine 2's `image:` line. Then the live acceptance at the next real lockout. ⚠️ Still awaiting the owner: the ISRC
+recovery that never stores what it fetches; the liked set after a closed start; one wrong sentence in IN-U12-4 step 3
+(B&T summary §5.1).
 
-Machine 2 (2026-12-18, through the deploy task): recreated by the owner's request, running and healthy on
-`1.0.0-beta.10` with `POLL_INTERVAL_MS=7000`.
-
-⛔ **Needs the owner later** (Build & Test): a **Create backup** archive from Machine 2.
+Machine 2: `1.0.0-beta.10`, polling at 7 s.
 
 ## Earlier
 
+- 2026-12-18: Code Generation done (16 steps), PR #38 merged by the owner.
 - 2026-12-18: Code Generation plan approved (Q1 = A, Q2 = A); PR #36 (design) merged; poll on Machine 2 set to 7 s.
 - 2026-12-18: Infrastructure Design written and **approved** (IN-U12-1…6).
 - 2026-12-17: Infrastructure Design plan (Q1); measured that schema-8 code opens a schema-9 database and applies nothing.

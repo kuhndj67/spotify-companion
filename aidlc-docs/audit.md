@@ -1419,3 +1419,18 @@ anonymous manifest HTTP 200).
   `npm run release -- --apply --no-deploy` run from `main` at `3b7165e`, not the B&T branch: beta.10 sits on a `main`
   merge commit, and the branch adds records only. Verify green, image built, healthy on `:3011`, `verify:down` proved
   the live deployment unchanged. Tag `v1.0.0-beta.11` created, **not pushed**. Machine 2 unchanged.
+
+## 2026-12-19 — U12: `1.0.0-beta.11` published and deployed to Machine 2
+
+- **Owner**: pushed `v1.0.0-beta.11` (ruleset bypass, as designed) and merged PR #39. The tag's CI run passed all four
+  jobs and published the image. Then *"create the release and send deploy to Machine 2"*: GitHub Release
+  `1.0.0-beta.11` created (pre-release), from the drafted notes plus beta.10's upgrade and image lines.
+- **First deploy** (15:16Z): *could not pull*; Machine 2 stayed on beta.10, healthy. I first suspected the image's new
+  format (an OCI index with an attestation, where beta.10 was one Docker v2 manifest; `ci.yml` unchanged). The owner's
+  run on Machine 2 **refuted** that: Docker 24.0.2 read the manifest and failed at the layer download with an IPv6
+  *connection refused* from GitHub's range. Both `curl -4` and `curl -6` then answered, and a retry completed: a
+  transient refusal.
+- **Second deploy** (15:28Z; sent while the owner's retry was running, at the owner's request): `exit=0`, healthy,
+  beta.11. Log: lock → before-change backup (migration 8→9, beta.10→beta.11) → schema 9 → running → catch-up 1
+  inserted. The helper's wait was stopped mid-call; the answer was read from the task's result file rather than resent.
+- **Open**: the live acceptance at the next real lockout.

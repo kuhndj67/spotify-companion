@@ -1,8 +1,7 @@
 # U12 Build & Test — Spotify Request Budget
 
-**Started**: 2026-12-18 (PR #38, Code Generation, merged by the owner) · **Status**: ▶ IN PROGRESS — ✅ the `:3011`
-rehearsal on a copy of Machine 2's history (IN-U12-4, IN-U12-5); the release (IN-U12-6: `npm run release -- --apply
---no-deploy`, the owner's tag push, Machine 2's `image:` line) remains, and waits for the owner · Branch
+**Started**: 2026-12-18 (PR #38, Code Generation, merged by the owner) · **Status**: ✅ released and deployed — `1.0.0-beta.11` published (2026-12-19) and running on Machine 2; the live
+acceptance (Spotify's wait, and the catch-up after Resume) waits for the next real lockout · Branch
 `u12-build-and-test`
 
 Times are UTC. The rehearsal ran 2026-12-19 02:38Z → 02:55Z (the evening of 2026-12-18 in local time).
@@ -91,6 +90,26 @@ Also seen:
 verify 2,167 pass, 0 fail; `spotify-companion:1.0.0-beta.11` built; healthy on the verification install; `verify:down`
 proved the live deployment unchanged; annotated tag `v1.0.0-beta.11` on `3b7165e`, **not pushed**. Nothing started here.
 
-**Next, the owner's**: push `v1.0.0-beta.11`, CI
-publishes the image, and the owner moves Machine 2's `image:` line and restarts. Its first start should log: lock →
-before-change backup (version change and migration 8 → 9) → migrate → state file absent → `running`.
+**Published** (2026-12-19): the owner pushed `v1.0.0-beta.11` (the release-tags ruleset let the owner through, as
+designed). The tag's CI run passed all four jobs, including *Publish image*. `ghcr.io/kuhndj67/spotify-companion:1.0.0-beta.11`
+can be pulled without a login. The GitHub Release `1.0.0-beta.11` (pre-release) was created from the drafted notes, with
+the same upgrade and image lines as beta.10. PR #39 (these records) was merged by the owner.
+
+⚠️ The image's format changed with no change to `ci.yml`. beta.10 was one Docker v2 manifest; beta.11 is an OCI index
+with a provenance attestation (`unknown/unknown`), most likely from a newer Docker on GitHub's runners. Docker 24.0.2 on
+Machine 2 reads it.
+
+**Deployed on Machine 2** (owner: *"create the release and send deploy to Machine 2"*):
+
+| When (UTC) | Request | Answer |
+|---|---|---|
+| 15:16:03 | `deploy 1.0.0-beta.11` | `exit=1`, *could not pull*; still beta.10, running, healthy, `image:` line unchanged |
+| — | the owner, on Machine 2 | `docker pull` refused at the layer download: `dial tcp [2606:50c0:8000::154]:443: connect: connection refused` (IPv6, GitHub's range), after the manifest had been read. Then `curl -4` and `curl -6` to `pkg-containers.githubusercontent.com` both answered (400), and a retried pull completed: a transient refusal, not the image's format and not Machine 2's IPv6 |
+| 15:28:23 | `deploy 1.0.0-beta.11` (sent during the owner's retry; its helper was stopped mid-wait, and the answer was read from `result.<id>`) | `exit=0`, running, healthy, `ghcr.io/kuhndj67/spotify-companion:1.0.0-beta.11`, poll 7 s |
+
+The app's log on that start, in order: lock acquired → **before-change backup kept** (`migration 8→9 · version
+1.0.0-beta.10→1.0.0-beta.11`, 4.0 MB, 2.8 s) → schema v9, *migrated 9* → listening (no pause file, so `running`, and
+nothing logged by the gate) → catch-up *1 inserted, 49 already known*. No error.
+
+**Live acceptance, open**: at the next real lockout, the indicator shows Spotify's wait in local time, nothing is sent
+until it ends, one try follows, and the catch-up runs once after the first answered poll and closes the gap.

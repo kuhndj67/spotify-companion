@@ -172,8 +172,12 @@ export class SpotifyMcpClient {
   }
 
   /** Returns the current track, or null when nothing is playing. */
-  async getNowPlaying(): Promise<NowPlaying | null> {
-    const text = await this.#callToolText('getNowPlaying', 'poll');
+  /**
+   * `purpose`: the poll loop's call is `poll`, the one call `trial` admits (BR-104.1). Diagnostics passes its own, so a
+   * sweep during a trial is denied rather than spending the trial's try.
+   */
+  async getNowPlaying(purpose: 'poll' | 'diagnostics' = 'poll'): Promise<NowPlaying | null> {
+    const text = await this.#callToolText('getNowPlaying', purpose);
     return parseNowPlaying(text);
   }
 

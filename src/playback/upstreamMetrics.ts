@@ -70,6 +70,18 @@ export function pollOutcomeOf(snapshot: object): PollOutcome | 'not-polled' {
 /** What became of one request, for M2. */
 export type RequestOutcome = 'ok' | 'rate-limited' | 'error';
 
+/**
+ * The skip `POST` as a request for M1/M2. ⚠️ A 429 is a rate limit rather than an error: the two mean different things
+ * about this app's behaviour. U12: a skip refused `spotify-paused` was never sent, so it is **no request** (`null`),
+ * not an `ok` one; counted, it would show traffic while the gate is closed. Structural, like `pollOutcomeOf`.
+ */
+export function skipRequestOutcome(outcome: { readonly kind: string; readonly reason?: string }): RequestOutcome | null {
+  if (outcome.kind === 'refused' && outcome.reason === 'spotify-paused') return null;
+  if (outcome.kind === 'refused' && outcome.reason === 'upstream-rate-limited') return 'rate-limited';
+  if (outcome.kind === 'failed') return 'error';
+  return 'ok';
+}
+
 /** One recorded request. ⚠️ Kept as observations so the judgements below can be re-derived. */
 interface Record_ {
   readonly upstream: Upstream;

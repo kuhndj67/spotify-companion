@@ -33,7 +33,7 @@ import { SkipDrain } from './playback/skipDrain.js';
 import { SkipExecutor } from './playback/SkipExecutor.js';
 import { SpotifyPlayerClient } from './playback/spotifyPlayerClient.js';
 import { SqliteSkipAttemptRepository } from './playback/SqliteSkipAttemptRepository.js';
-import { pollOutcomeOf, UpstreamMetrics } from './playback/upstreamMetrics.js';
+import { pollOutcomeOf, skipRequestOutcome, UpstreamMetrics } from './playback/upstreamMetrics.js';
 import { RuleSetWatcher } from './rules/RuleSetWatcher.js';
 import { RuleStore } from './rules/RuleStore.js';
 import { formatDecisionSummary } from './rules/decisionSummary.js';
@@ -56,6 +56,7 @@ import { PlayObserver } from './history/PlayObserver.js';
 import { feedObserver } from './history/observerInput.js';
 import { ObservationGapRecorder } from './history/ObservationGapRecorder.js';
 import { RecentlyPlayedBackfill } from './history/RecentlyPlayedBackfill.js';
+import { CatchUpOnResume } from './history/CatchUpOnResume.js';
 import { ExportService } from './export/ExportService.js';
 import { BackupScheduler } from './backup/BackupScheduler.js';
 import { BackupReminder } from './backup/backupReminder.js';
@@ -779,15 +780,8 @@ if (repository !== null) {
         player: {
           skipToNext: async () => {
             const outcome = await player.skipToNext();
-            upstreamMetrics.record(
-              'spotify',
-              outcome.kind === 'refused' && outcome.reason === 'upstream-rate-limited'
-                ? 'rate-limited'
-                : outcome.kind === 'failed'
-                  ? 'error'
-                  : 'ok',
-              Date.now(),
-            );
+            const counted = skipRequestOutcome(outcome);
+            if (counted !== null) upstreamMetrics.record('spotify', counted, Date.now());
             return outcome;
           },
         },
@@ -1184,6 +1178,7 @@ async function runDiagnosticsReport() {
     maintenance?.status(),
     configurationDiagnostics(),
     u11Diagnostics(),
+    { view: spotifyGate.view(), nowMs: Date.now() },
   );
 }
 
@@ -1681,6 +1676,29 @@ if (observer) {
 
 registerEvaluationTick();
 
+/**
+ * The recently-played catch-up (BR-5): once at startup, and (U12, BR-109) once per transition to `running` after a
+ * pause, when the first poll has answered. Never awaited: a slow or failing Spotify call delays nothing (BR-5.6). A
+ * denial is not an error: the gate was closed, nothing was asked, and the catch-up after Resume covers the gap.
+ */
+function runCatchUp(when: string): void {
+  if (!repository) return;
+  void new RecentlyPlayedBackfill(webApi, repository)
+    .run()
+    .then((report) => {
+      if (report.notAttempted) console.log(`[backfill] ${when}: not attempted, the Spotify connection is closed`);
+      else if (report.error) console.warn(`[backfill] ${when}: incomplete:`, report.error);
+      else console.log(`[backfill] ${when}: ${report.inserted} inserted, ${report.duplicates} already known`);
+    })
+    .catch((error) => console.warn(`[backfill] ${when}: failed:`, error));
+}
+
+// Registered before polling starts, so a transition at the first tick (a trial answering at startup) is seen.
+if (repository) {
+  const catchUpOnResume = new CatchUpOnResume(spotifyGate, () => runCatchUp('after the pause'));
+  nowPlaying.on('tick', (snapshot: Snapshot) => catchUpOnResume.tick(snapshot));
+}
+
 // ---------------------------------------------------------------------------
 
 /**
@@ -1748,15 +1766,7 @@ function startRecording(): void {
 
   // Backfill after the server is listening, so a slow or failing Spotify call never delays the
   // UI becoming available (BR-5.6).
-  if (repository) {
-    void new RecentlyPlayedBackfill(webApi, repository)
-      .run()
-      .then((report) => {
-        if (report.error) console.warn('[backfill] incomplete:', report.error);
-        else console.log(`[backfill] ${report.inserted} inserted, ${report.duplicates} already known`);
-      })
-      .catch((error) => console.warn('[backfill] failed:', error));
-  }
+  runCatchUp('at startup');
 }
 
 startRecording();

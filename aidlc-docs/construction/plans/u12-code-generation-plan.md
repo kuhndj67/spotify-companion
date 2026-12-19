@@ -188,10 +188,26 @@ Each step lists what it builds, its tests, and the design it implements. Paths a
   60 ms interval: at 5 ms Windows' ~15 ms timer tick hid the mutant `#schedule(0)`, measured). Mutations: 9 caught.
   One branch removed instead of tested: "a closed mode publishes at once" differed from "within one interval" by
   less than the timer tick, so the simpler rule stands.
-- [ ] **Step 12 — Callers** (LC-107): each catches `SpotifyPausedError` first and treats it as *not attempted*:
+- [x] **Step 12 — Callers** (LC-107): each catches `SpotifyPausedError` first and treats it as *not attempted*:
   enrichment, liked set (and `/api/liked/refresh`), catch-up, label sweep ISRC lookup, playback context, skip drain,
   Diagnostics steps (`skip`, *"not checked: paused"*, plus the *Spotify connection* step). The catch-up once per
   transition to `running`. Guard tests: per caller, what it did **not** write. *BR-100.4, 109, 110.3.*
+  Done 2026-12-18. Each catch on a Spotify path checked; where a denial would have written what a failure writes, a
+  `SpotifyPausedError` branch comes first: **liked set** returns before a failure's "empty set → unavailable";
+  **catch-up** reports `notAttempted` (not `error`); **label sweep** stops its ISRC loop without counting errors and the
+  MusicBrainz part carries on (BR-100.5); **playback context** reports no request to M1/M2 and logs nothing;
+  **skip** metrics: `skipRequestOutcome` (pure, `upstreamMetrics.ts`) counts a `spotify-paused` refusal as no request
+  (it was counted `ok`); **Diagnostics**: `step()` maps a denial to `skip` *"Not checked: the Spotify connection is
+  <mode>"*, `getNowPlaying('diagnostics')` so a sweep in `trial` cannot spend the trial's poll, and a *Spotify
+  connection* step (`warn` when closed, times in UTC) above the Spotify steps. **Enrichment** needed no change: any
+  throw leaves the result uncached. `/api/liked/refresh` already answers with the status it holds. **BR-109**:
+  `src/history/CatchUpOnResume.ts`, armed by a transition to `running`, disarmed by closing again, fired by the first
+  answer (an error or paused tick is not one); `server.ts` registers it before polling starts and shares `runCatchUp`
+  with the startup catch-up. Tests: `spotifyPausedCallers.test.ts` (15), each stating what a denial did not write,
+  with a failure control where a failure writes something. 11 mutations caught.
+  ⚠️ **Found, pre-existing, not changed** (owner's decision): `LabelBackfillJob.#recoverIsrcs` sends one
+  `GET /tracks/{id}` per track needing an ISRC (up to 25 per sweep) and **never stores the ISRC**: it only counts it.
+  The same plays come back every sweep and cost the same requests again. No test covered the method.
 - [ ] **Step 13 — Startup and routes** (LC-108 part): `server.ts` loads the state **before** `nowPlaying.start()`,
   the catch-up, the liked set and the sweep (P-108); the gate is injected into the three doors; `GET`/`POST
   /api/spotify-connection` in `api.ts` (exact `{"action": …}`, `400` otherwise, `503` with state read back). Tests:

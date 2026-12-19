@@ -35,6 +35,7 @@
  */
 
 import type { Maybe } from '../rules/types.js';
+import { SpotifyPausedError } from '../spotify/SpotifyGate.js';
 
 export interface PlaybackContext {
   readonly contextType: Maybe<string>;
@@ -100,6 +101,9 @@ export class PlaybackContextCache {
         };
         this.#trackId = trackId;
       } catch (error) {
+        // U12 (BR-100.4): the gate is closed; nothing was sent. Not a request for M1/M2, not an error to log, and the
+        // track is not marked fetched: the context stays unknown and the next tick in `running` may ask.
+        if (error instanceof SpotifyPausedError) return;
         this.#onRequest?.('error');
         // ⚠️ `null`, and the track is NOT marked as fetched — so the next tick may retry. A failure that
         // poisoned the cache would record `unknown` for the whole play on one transient error.

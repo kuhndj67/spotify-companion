@@ -4,16 +4,14 @@
 
 ## ▶ Current state (2026-12-18) — Code Generation, on branch `u12-code-generation` (from `main` after PR #36)
 
-Plan: [`plans/u12-code-generation-plan.md`](../plans/u12-code-generation-plan.md), 16 steps, approved. **Steps 1–3 done**
-(Part A: `src/spotify/connection.ts`, `ConnectionStateStore.ts`, `SpotifyGate.ts`; PBT-101…106, 108). Steps 4–7 done (Part B:
-all three doors ask the gate, built in `server.ts`; the structural guard). Steps 8–9 done (the
-error-tick defect fixed, seen failing first; schema 9 and the gap recorder). Step 10 done (gaps in the export):
-**Part C done.** **Part D done** (Steps 11–13: the poll loop asks the gate; callers treat a denial as not attempted; startup and the
-`/api/spotify-connection` routes). Step 14 done (indicator, Status light, buttons; checked by hand on `:3011`, light and dark). Step 15 done (documents).
-**Next: Step 16** (version and release-notes draft). ⚠️ Open for the owner (plan,
-Steps 12–13): the label sweep's ISRC recovery never stores what it fetches; a start in a closed mode leaves the liked set
-unloaded until the label interval. Not deployable until Part D
-is done.
+Plan: [`plans/u12-code-generation-plan.md`](../plans/u12-code-generation-plan.md), 16 steps, approved. **All 16 steps
+done** (2026-12-18), one commit each, `npm run verify` green after each (last: 2,167 pass, 0 fail, 0 cancelled). Overview,
+defects found and the release-notes draft: [`code/code-summary.md`](code/code-summary.md). Version `1.0.0-beta.11` set in
+the version sources and the install guides; **no tag, no release**. The branch is **not pushed**.
+
+**Next**: the owner reviews Code Generation; then Build & Test (plan, *After Code Generation*). ⚠️ Two findings await the
+owner (code summary, *Not done here*): the label sweep's ISRC recovery never stores what it fetches; a start in a closed
+mode leaves the liked set unloaded until the label interval.
 
 Machine 2 (2026-12-18, through the deploy task): recreated by the owner's request, running and healthy on
 `1.0.0-beta.10` with `POLL_INTERVAL_MS=7000`.

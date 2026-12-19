@@ -263,9 +263,15 @@ Each step lists what it builds, its tests, and the design it implements. Paths a
   *fail*). README names no controls: unchanged. FR-83…85: *✅ Built in U12 (not yet accepted live)*.
   `test/docs.test.ts` and the compose tests green.
 
-- [ ] **Step 16 — Version and release notes draft**: `1.0.0-beta.11` through the version sources (NFR-34); release
+- [x] **Step 16 — Version and release notes draft**: `1.0.0-beta.11` through the version sources (NFR-34); release
   notes drafted, including the rollback limits (IN-U12-3). **No tag, no release** (that is Build & Test, after the
   rehearsal).
+  Done 2026-12-18. `npm version 1.0.0-beta.11 --no-git-tag-version` (package.json and the lock), the four compose
+  `image:` tags, and the install guides' image references: `versionSources` requires INSTALL-APP to name the current
+  version, as at `beta.10`. INSTALL-SERVER's and README's *"from `1.0.0-beta.10`"* stay: still true. ⚠️ Between the
+  merge and the owner's tag push, `main`'s guides name an image not yet published (as at every release). Release notes
+  drafted in [`code-summary.md`](../u12-spotify-request-budget/code/code-summary.md), with the rollback limits
+  (IN-U12-3). No tag, no release.
 
 ### After Code Generation (Build & Test, not this plan)
 

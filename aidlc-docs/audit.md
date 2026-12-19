@@ -1415,3 +1415,7 @@ anonymous manifest HTTP 200).
   from the other callers. The code follows the approved FD; the sentence is not changed, for the owner. Two minor,
   pre-existing display items (summary §5.3).
 - **Not done**: the release (IN-U12-6) waits for the owner's go-ahead. Machine 2 unchanged.
+- **Release** (owner: *"push the branch and open the PR, then run the release"*): PR #39 opened with these records.
+  `npm run release -- --apply --no-deploy` run from `main` at `3b7165e`, not the B&T branch: beta.10 sits on a `main`
+  merge commit, and the branch adds records only. Verify green, image built, healthy on `:3011`, `verify:down` proved
+  the live deployment unchanged. Tag `v1.0.0-beta.11` created, **not pushed**. Machine 2 unchanged.

@@ -10,8 +10,9 @@ changed). ✅ The `:3011` rehearsal with Machine 2's archive: restore, before-ch
 the six hand checks pass, except that the catch-up and the gap closing after Resume need a real answer (live acceptance).
 `verify:down` proved the live deployment unchanged.
 
-**Next**: IN-U12-6, **on the owner's go-ahead**: `npm run release -- --apply --no-deploy`, then the owner's tag push and
-Machine 2's `image:` line. Then the live acceptance at the next real lockout. ⚠️ Still awaiting the owner: the ISRC
+✅ Released here 2026-12-18: tag `v1.0.0-beta.11` on `3b7165e` (`main`), **not pushed**; PR #39 holds these records.
+**Next, the owner's**: `git push origin v1.0.0-beta.11` (CI publishes the image), a GitHub Release from the notes in
+`code/code-summary.md`, and Machine 2's `image:` line. Then the live acceptance at the next real lockout. ⚠️ Still awaiting the owner: the ISRC
 recovery that never stores what it fetches; the liked set after a closed start; one wrong sentence in IN-U12-4 step 3
 (B&T summary §5.1).
 

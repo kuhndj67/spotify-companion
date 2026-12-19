@@ -84,8 +84,13 @@ Also seen:
 4. **Not exercised here**, as planned: Spotify's wait (FR-84), *Stay paused after the wait* with a real refusal, and
    the live catch-up after Resume. They wait for the live acceptance at the next real lockout.
 
-## 6. Next (IN-U12-6)
+## 6. Release (IN-U12-6)
 
-`npm run release -- --apply --no-deploy`, **on the owner's go-ahead**. Then the owner pushes `v1.0.0-beta.11`, CI
+✅ 2026-12-18, on the owner's go-ahead (*"push the branch and open the PR, then run the release"*): `npm run release --
+--apply --no-deploy` from `main` at `3b7165e` (the merge of PR #38; v1.0.0-beta.10 also sits on a `main` merge commit).
+verify 2,167 pass, 0 fail; `spotify-companion:1.0.0-beta.11` built; healthy on the verification install; `verify:down`
+proved the live deployment unchanged; annotated tag `v1.0.0-beta.11` on `3b7165e`, **not pushed**. Nothing started here.
+
+**Next, the owner's**: push `v1.0.0-beta.11`, CI
 publishes the image, and the owner moves Machine 2's `image:` line and restarts. Its first start should log: lock →
 before-change backup (version change and migration 8 → 9) → migrate → state file absent → `running`.

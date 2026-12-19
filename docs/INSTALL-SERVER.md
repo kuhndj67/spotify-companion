@@ -400,6 +400,11 @@ the server records.
 - **Backups**: the app keeps its own in `./data/backups/` (see [`INSTALL-APP.md`](INSTALL-APP.md), *Backups*). Include
   the folder in the host's own backup too (*For Synology*: your NAS backup task). ⚠️ Restore from an archive in
   `./data/backups/`, never from a copied `history.db`: a file copied while the app writes may be inconsistent.
+- **When Spotify locks the app out** (`429`, *quota exceeded*): the app pauses itself until the time Spotify gives, then
+  tries once; the Spotify indicator says so. To stop it talking to Spotify yourself, use **Pause Spotify** in that
+  indicator rather than stopping the container: everything else keeps running, and the history marks the paused time
+  as a gap rather than as silence. The pause is kept in `./state/spotify-connection.json`, so it survives a restart;
+  **Resume** ends it, or Spotify's wait early.
 - **Monitoring**: the container's log (one line per sign-in and sign-out, the problems at startup, and a summary every
   hour while not serving), the container's health status (*unhealthy* while it is not serving), and **Diagnostics**:
   *Access* (the mode, the provider, the certificate's expiry, warning 30 days ahead), *WAL* (fails if the volume

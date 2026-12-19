@@ -273,6 +273,9 @@ services:
       # ⚠️ `probeWritable` checks this mount AT STARTUP and reports on /api/diagnostics, because
       # the answer has to be known BEFORE the user reaches for the switch. Verify it THROUGH THE
       # CONTAINER: on the host the write succeeds and the bug is invisible.
+      #
+      # Also here (same reason: a switch a history restore must not change): the update-check and reminder
+      # switches (U10) and the Spotify pause, spotify-connection.json (U12).
       - ./state:/state:rw
 
     restart: unless-stopped

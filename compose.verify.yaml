@@ -50,6 +50,7 @@ services:
       - ./verify-install/data:/data:rw
       # U7 (IN-U7-1): :rw like the live mount, so the exit test exercises the real mode — rules upload, undo, restore.
       - ./verify-install/config:/config:rw
+      # The Spotify pause (spotify-connection.json, U12) is written here during a rehearsal, never in ./state.
       - ./verify-install/state:/state:rw
     # Needed: a staged restore exits 0 and relies on Docker to bring the app back (probed 2026-10-07).
     restart: unless-stopped

@@ -251,9 +251,18 @@ Each step lists what it builds, its tests, and the design it implements. Paths a
   each tick), so a keyboard user could not reach *Pause Spotify*: focus now returns to the same control, or to the
   indicator when that control is gone or disabled. `verify:down` proved the live container unchanged each time.
 
-- [ ] **Step 15 — Documents**: what `state/` holds (INSTALL-APP, INSTALL-SERVER, INSTALL-DEV, compose comments),
+- [x] **Step 15 — Documents**: what `state/` holds (INSTALL-APP, INSTALL-SERVER, INSTALL-DEV, compose comments),
   CONTRIBUTING's lockout section (*pause instead of stopping the container*), README's feature list if it names
   controls; `requirements.md` FR-83…85 status. `test/docs.test.ts` green.
+  Done 2026-12-18. What `state/` holds: `state/.gitkeep` (it named only the kill switch), one comment above each
+  compose file's `./state` mount (identical in `compose.app.yaml` and `compose.server.yaml`, so the template drift
+  check is unchanged), a sentence in INSTALL-APP A-setup and INSTALL-DEV, and CLAUDE.md's mounts line. Lockouts:
+  INSTALL-SERVER *Renewal, backups, monitoring* and CONTRIBUTING's Spotify-limit trap now say *pause instead of
+  stopping the container*, where the pause lives, and that a new Spotify call must ask the gate. CONTRIBUTING *Code*
+  gains the two traps found in this unit (a fake with an old signature type-checks; a hang reports *cancelled*, not
+  *fail*). README names no controls: unchanged. FR-83…85: *✅ Built in U12 (not yet accepted live)*.
+  `test/docs.test.ts` and the compose tests green.
+
 - [ ] **Step 16 — Version and release notes draft**: `1.0.0-beta.11` through the version sources (NFR-34); release
   notes drafted, including the rollback limits (IN-U12-3). **No tag, no release** (that is Build & Test, after the
   rehearsal).

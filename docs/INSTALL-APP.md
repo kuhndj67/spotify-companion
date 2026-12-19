@@ -167,6 +167,7 @@ docker run --rm -v "${PWD}:/work" ghcr.io/kuhndj67/spotify-companion:1.0.0-beta.
 
 **Expected**:
 `✓ setup wrote: compose.yaml, secrets/app/musicbrainz.json, config/rules.json (and empty data/, state/)`.
+(`data/` will hold your listening history; `state/` the app's switches, including the Spotify pause.)
 
 **If it differs**
 

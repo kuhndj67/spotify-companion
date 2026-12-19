@@ -9,8 +9,8 @@ Plan: [`plans/u12-code-generation-plan.md`](../plans/u12-code-generation-plan.md
 all three doors ask the gate, built in `server.ts`; the structural guard). Steps 8–9 done (the
 error-tick defect fixed, seen failing first; schema 9 and the gap recorder). Step 10 done (gaps in the export):
 **Part C done.** **Part D done** (Steps 11–13: the poll loop asks the gate; callers treat a denial as not attempted; startup and the
-`/api/spotify-connection` routes). Step 14 done (indicator, Status light, buttons; checked by hand on `:3011`, light and dark). **Next: Step 15**
-(documents). ⚠️ Open for the owner (plan,
+`/api/spotify-connection` routes). Step 14 done (indicator, Status light, buttons; checked by hand on `:3011`, light and dark). Step 15 done (documents).
+**Next: Step 16** (version and release-notes draft). ⚠️ Open for the owner (plan,
 Steps 12–13): the label sweep's ISRC recovery never stores what it fetches; a start in a closed mode leaves the liked set
 unloaded until the label interval. Not deployable until Part D
 is done.

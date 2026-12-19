@@ -42,6 +42,8 @@ services:
       # Listening history. ⚠️ It cannot be regenerated: back it up from Settings.
       - ./data:/data:rw
       - ./config:/config:rw
+      # App switches (never in data/ or config/): the automation kill switch, the update-check and reminder switches,
+      # and the Spotify pause (spotify-connection.json, U12).
       - ./state:/state:rw
 
     restart: unless-stopped

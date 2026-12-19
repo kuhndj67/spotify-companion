@@ -70,6 +70,8 @@ services:
       - ./data:/data:rw
       # Rules, and ca/ca-cert.pem.
       - ./config:/config:rw
+      # App switches (never in data/ or config/): the automation kill switch, the update-check and reminder switches,
+      # and the Spotify pause (spotify-connection.json, U12).
       - ./state:/state:rw
 
     restart: unless-stopped

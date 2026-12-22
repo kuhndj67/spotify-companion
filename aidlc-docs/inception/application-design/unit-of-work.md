@@ -41,7 +41,7 @@ tractable units while still shipping as one runnable checkpoint.
 | **U10** | 5 | Data Safety | Feature | An update never loses a user's history (automatic backups, App-only `update`), a second writer cannot open a database, developer runs use their own data, snapshots run and report truthfully (declared 2026-10-18) |
 | **U11** | 5 | Off-machine Deployment | Deployment | Reachable and fully working from a second machine, **deployed by following U8's install routine** |
 | **U12** | 5 | Spotify Request Budget | Feature | The Spotify connection can be paused and resumed without stopping the container, a refusal with a wait pauses until Spotify's time, and a pause is recorded as a gap, **+ live on Machine 2** (declared 2026-12-16) |
-| **U13** | 5 | Team Operations | Process | Two contributors work in parallel units through reviewed PRs **with no conflict in the AI-DLC records** (declared 2026-10-12) |
+| **U13** | 5 | Team Operations | Process | Two contributors work in parallel units through reviewed PRs **with no conflict in the AI-DLC records** (declared 2026-10-12). ⏸ **Deferred to the backlog** 2026-12-22 (owner): only if others start contributing |
 
 ⚠️ **Phase 5's units were renumbered on 2026-10-07** to match build order (Units Question 5a = A). Old → new:
 U8 → **U7**, U9 → **U8**, U7 → **U9**. `audit.md` entries written before that date use the old numbers.
@@ -349,7 +349,7 @@ per database (lock file with heartbeat, probed across the bind mount) · **FR-78
 
 ---
 
-## U11 — Off-machine Deployment *(Phase 5)* — NOT YET DESIGNED
+## U11 — Off-machine Deployment *(Phase 5)* — ✅ CLOSED 2026-12-22 *(heading said NOT YET DESIGNED until then)*
 
 **Target**: the owner's Synology NAS, **`Machine 2` (192.168.0.223)**, on a private, non-forwarding LAN.
 
@@ -377,7 +377,7 @@ reachable off-machine before Question 11 is decided.
 
 ---
 
-## U12 — Spotify Request Budget *(Phase 5)* — declared 2026-12-16, NOT YET DESIGNED
+## U12 — Spotify Request Budget *(Phase 5)* — declared 2026-12-16, ✅ CLOSED 2026-12-22 *(refusal path's live check: issue #44)*
 
 **Purpose**: stop the app's Spotify traffic without stopping the app. Spotify has locked the app out for hours at a
 time (`QUOTA_EXCEEDED`, 2026-10-23 and 2026-10-29), and lockouts continue (owner, 2026-12-16; Machine 2's compose file sets **5 s** by hand since 2026-10-30, read over the share
@@ -394,7 +394,10 @@ idle and client-aware polling (issue #35). **Stories**: to be settled in its FD.
 
 ---
 
-## U13 — Team Operations *(Phase 5)* — declared 2026-10-12, NOT YET DESIGNED *(was U12 until 2026-12-16)*
+## U13 — Team Operations *(Phase 5)* — declared 2026-10-12, NOT YET DESIGNED *(was U12 until 2026-12-16)* — ⏸ DEFERRED TO THE BACKLOG 2026-12-22
+
+⏸ **Owner, 2026-12-22**: *"Put U13 into the backlog (not a high priority unless others start contributing)."* Not
+scheduled. It is taken up when a second contributor starts work; the scope below stands until then.
 
 **Purpose**: several developers can work **at the same time** — on issues, in parallel units, through reviewed PRs —
 without colliding in the project's records. U8 gets a second person to *install and open one PR*; U13 makes a team

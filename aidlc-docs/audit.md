@@ -1434,3 +1434,46 @@ anonymous manifest HTTP 200).
   beta.11. Log: lock → before-change backup (migration 8→9, beta.10→beta.11) → schema 9 → running → catch-up 1
   inserted. The helper's wait was stopped mid-call; the answer was read from the task's result file rather than resent.
 - **Open**: the live acceptance at the next real lockout.
+
+## 2026-12-22 — U12: no lockout on Machine 2 at 7 s since beta.11; baseline recorded
+
+- **Owner**: *"the new timeouts seem to be doing better with Spotify. Several extended pauses without having Spotify
+  lock the api. Check the logs and record what we're seeing just in case things change in the future."*
+- **Measured** (read-only: the deploy task's `logs` at 15:08Z; the scheduled backup of 2026-12-21T20:13Z, hash
+  checked, read from a copy): no rate-limit line, no `spotify-wait` gap, one 17.7 s `errors` gap (a `fetch failed`).
+  Idle stretches of 29.6 h, 2.8 h and at least 13.8 h, polling every 7 s throughout (about 514 requests an hour,
+  counted from the code). Detail and the checklist for a recurrence: B&T summary §7.
+- **Not shown**: that 7 s is the cause. There was one change (3 s → 7 s in the running container) and no control, and
+  Spotify's quota is undocumented. Not the live acceptance either: no refusal arrived, so the gate's path is still
+  unexercised. It stays open.
+
+## 2026-12-22 — U12 manual Pause tested live on Machine 2 (pass); U11 and U12 closed (owner)
+
+- **Owner**: *"Lets test the manual pause so we can mark that complete."* Owner pressed Pause (15:18:22Z) and Resume
+  about 5 minutes later, with one track finishing in between, then took a backup. **Measured** (state file over the
+  share, the deploy task's logs, the backup read-only from a copy, hash checked): the pause saved; one liked-set
+  request denied at the gate; `observation_gap` 2 `paused`, 15:18:22.202Z → 15:23:37.541Z; the play in progress
+  closed `observation-paused`; the catch-up recovered the track that finished during the pause. Pass. B&T summary §8.
+- **Found**: the catch-up also inserted two rows from 2026-12-21 that Spotify's recently-played had stamped
+  59 minutes late with one identical `played_at`: a duplicate of a live play (2418) and a track that sat at 0 s and
+  never played (2417). The dedup matches only an end near `played_at`. That Spotify batched the write is inferred, not
+  probed. Pre-existing, but U12 runs the catch-up more often.
+- **Owner**: *"leave the rows, file issues for the rest, close both units"*. Rows 2417 and 2418 left in place. Filed
+  **#41** (catch-up dedup), **#42** (ISRC recovery never stores the ISRC), **#43** (liked set after a start while
+  closed), **#44** (ops: watch for the next lockout and run the refusal path's live check, with §7's checklist). The
+  wrong sentence in IN-U12-4 step 3 (B&T §5, finding 1) corrected in place, the approved text kept.
+- **U11 closed**: the cold walk of N4–N6, the exit test on Machine 2, sole recorder since 2026-10-28, Step 17 built and
+  in use. Not walked cold: N1–N3, N7, N8. No measurement recorded for the Phase 5 items *WAL probed on the NAS volume*
+  and *WebSocket handshake from off-machine*, so those boxes stay unticked.
+- **U12 closed**: live on Machine 2, manual Pause → Resume passed live, no lockout at 7 s since the deploy. The refusal
+  path (FR-84) has run only in the suite and on `:3011`; its live check is issue #44, an ongoing operations task.
+- Remaining unit: **U13 Team Operations**, not designed. Issues #29 (Spotify's reason and wait) and #30 (pause polling)
+  look delivered by `1.0.0-beta.11`; not yet checked against the code or closed.
+
+## 2026-12-22 — U13 deferred to the backlog (owner)
+
+- **Owner**: *"Put U13 into the backlog (not a high priority unless others start contributing)."* U13 Team Operations
+  stays declared and unscheduled; it is taken up when a second contributor starts work. Marked in
+  `unit-of-work.md`, `execution-plan.md` and `aidlc-state.md`. NFR-35…39 unchanged (still U13's).
+- Consequence, noted: the W-items' move to GitHub Issues (NFR-35) is part of U13, so the backlog stays split between
+  `requirements.md` §5.1 and the issues until then.

@@ -2,7 +2,20 @@
 
 **The single entry point for U12.** Read this, then the current stage's document.
 
-## ▶ Current state (2026-12-19) — `1.0.0-beta.11` released and live on Machine 2; live acceptance open
+## ✅ CLOSED 2026-12-22 (owner)
+
+Done means *pause and resume without stopping the container, a refusal waits until Spotify's time, a pause recorded as
+a gap, + live on Machine 2*. Live on Machine 2 since 2026-12-19. **Manual Pause → Resume passed live** on 2026-12-22:
+the pause saved, the gate denied a request, a `paused` gap matching the pause, the play in progress closed
+`observation-paused`, and the catch-up recovered the track that finished during the pause (B&T summary §8). No lockout
+since the deploy at 7 s (§7). The refusal path (FR-84) has run only in the suite and on `:3011`. Its live check is
+now an ongoing operations task, **issue #44**.
+
+Owner's dispositions: the two extra rows the catch-up inserted (2417, 2418) left in place; filed as issues **#41**
+(catch-up dedup against a late `played_at`), **#42** (ISRC recovery never stores the ISRC) and **#43** (the liked set
+after a start while closed). IN-U12-4 step 3's wrong sentence corrected (approved text kept).
+
+## Earlier: state on 2026-12-19 — `1.0.0-beta.11` released and live on Machine 2; live acceptance open
 
 Record: [`../build-and-test/u12-build-and-test-summary.md`](../build-and-test/u12-build-and-test-summary.md). ✅ Q4 measured
 on a read-only copy of Machine 2's history (7 rows match one missed poll: 663, 1102, 1317, 1817, 1826, 1844, 1919; no row
@@ -18,6 +31,9 @@ recovery that never stores what it fetches; the liked set after a closed start; 
 (B&T summary §5.1).
 
 Machine 2: `1.0.0-beta.11`, running, polling at 7 s.
+
+📈 2026-12-22: no lockout since the deploy. Idle stretches up to 29.6 h at 7 s, no refusal, no `spotify-wait` gap
+(B&T summary §7, a baseline in case it changes; not the live acceptance, which needs a real refusal).
 
 ## Earlier
 

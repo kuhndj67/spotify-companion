@@ -46,9 +46,12 @@ On a copy of the local fallback database with migration 9 planted, today's schem
 3. `npm run verify:up -- --candidate --poll-ms 5000`: the working tree as `spotify-companion:candidate` on
    `:3011`, with the **placeholder** Spotify credentials `verify:up` always writes. ⚠️ Not `--probe-credentials`: real
    credentials would poll on the **same Spotify app registration** as Machine 2 and spend the quota this unit
-   protects. A placeholder's requests are refused at the token endpoint and are not this app's. The 5 s poll makes
-   *"nothing sent while paused"* a real observation: BR-111's per-door denial counts show attempts **denied**, not
-   merely absent.
+   protects. A placeholder's requests are refused at the token endpoint and are not this app's. *Corrected
+   2026-12-22 (B&T summary §5, finding 1):* in a closed mode the poll does **not** reach a door (a paused tick is no
+   request, by design), so it adds nothing to the denial counts. *"Nothing sent while paused"* is observed in two
+   parts: the 5 s poll's log lines stop, and BR-111's per-door denial counts rise only from the other callers
+   (Diagnostics, the liked set, the label sweep, the catch-up). *The approved text said the 5 s poll makes the
+   denial counts show attempts denied, not merely absent.*
 4. The archive is restored into `:3011` through its own **Restore backup**. Observed and recorded in the unit's code
    records: the before-change backup appears in `verify-install/data/backups/before-change/` and itself verifies;
    the schema is 9; play and decision counts equal the archive's.
@@ -60,7 +63,7 @@ On a copy of the local fallback database with migration 9 planted, today's schem
 | Check | Seen as |
 |---|---|
 | Pause from the indicator | the indicator and Status light read *Paused by you…* in **light and dark**; `state/spotify-connection.json` written |
-| Nothing sent while paused | for ≥ 5 minutes, the log's denial counts rise per door and **no** connector call, token refresh or Web API request is logged as sent |
+| Nothing sent while paused | for ≥ 5 minutes, **no** connector call, token refresh or Web API request is logged as sent; the denial counts rise per door when another caller (e.g. Diagnostics) knocks (the poll does not; step 3) |
 | A pause survives a restart | `docker restart` of the verification container → still paused, zero requests before the first tick |
 | A damaged file starts closed | the file truncated by hand → mode `unreadable`, the sentence shown; *Resume* rewrites it |
 | Resume | the poll is attempted at once; the catch-up runs **once** (one attempt in the log); a gap row is closed |

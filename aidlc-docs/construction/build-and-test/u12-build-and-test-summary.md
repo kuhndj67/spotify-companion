@@ -73,7 +73,7 @@ Also seen:
    returns `'paused'` before any door (Step 11, by design, so a paused tick is no request). Denials come only from
    the other callers: Diagnostics, the liked set, the label sweep and the catch-up. *"Nothing sent"* was observed as
    the polls' absence, and the denial counts as a separate observation through Diagnostics. The code is right; the
-   sentence in the design is not. Not changed here.
+   sentence in the design is not. *Corrected 2026-12-22 in IN-U12-4 step 3 and the IN-U12-5 row (approved text kept there).*
 2. **A local credential check runs before the gate** (`webApiClient` reads and checks the file, then calls `admit`).
    With a broken file, a closed gate shows *missing clientId…*, not *not attempted*. Nothing is sent either way, and
    the gate is asked immediately before `fetch`, as designed. Only the wording differs.
@@ -111,5 +111,83 @@ The app's log on that start, in order: lock acquired → **before-change backup 
 1.0.0-beta.10→1.0.0-beta.11`, 4.0 MB, 2.8 s) → schema v9, *migrated 9* → listening (no pause file, so `running`, and
 nothing logged by the gate) → catch-up *1 inserted, 49 already known*. No error.
 
-**Live acceptance, open**: at the next real lockout, the indicator shows Spotify's wait in local time, nothing is sent
-until it ends, one try follows, and the catch-up runs once after the first answered poll and closes the gap.
+**Live acceptance**: the manual Pause → Resume half passed live on 2026-12-22 (§8). The refusal half (at the next real
+lockout, the indicator shows Spotify's wait in local time, nothing is sent until it ends, one try follows, and the
+catch-up runs once after the first answered poll and closes the gap) moved to an ongoing operations task, issue #44,
+when the owner closed U12.
+
+## 7. Live observation after release: no lockout at 7 s (2026-12-19 → 2026-12-22)
+
+Recorded on the owner's report (2026-12-22: *"the new timeouts seem to be doing better with Spotify. Several extended
+pauses without having Spotify lock the api"*), kept as a baseline in case Spotify's behaviour changes. This is **not**
+the live acceptance in §6: no refusal arrived, so the gate's wait, its single retry and the catch-up after Resume were
+never exercised.
+
+**Sources**, all read-only:
+- Machine 2's container log: `npm run deploy:remote -- logs` at 2026-12-22T15:08Z (`running`, `healthy`, `1.0.0-beta.11`,
+  `poll_ms=7000`). The task returns the last 200 lines with no timestamps. They begin at play 2334
+  (2026-12-20T23:49Z), so the log covers 2026-12-20T23:49Z → 2026-12-22T15:08Z.
+- Machine 2's scheduled backup `spotify-backup-20261221T201301Z.tar.gz` (app `1.0.0-beta.11`, schema 9), copied off the
+  share into the session scratchpad. Its `history.db` SHA-256 matched the manifest, and it was opened read-only. It
+  covers the deploy (2026-12-19T15:28Z) → 2026-12-21T20:13Z.
+- `U:/companion-server/state/`: there is no `spotify-connection.json`, so no pause or wait is in force now.
+
+**What was seen**
+
+| | |
+|---|---|
+| Rate limiting | **None.** No `Spotify is limiting this app` line in the log window. No `observation_gap` with cause `spotify-wait` since migration 9 |
+| Gaps in observation | **One**: 2026-12-21T16:56:23Z → 16:56:41Z (17.7 s), cause `errors`. It matches the log's one `[now-playing] Spotify returned an error: Error getting current track: fetch failed` (a network failure, not a refusal). It fell inside an idle stretch, so the recorder does record gaps while nothing plays: absent `spotify-wait` rows are a negative that could have been positive |
+| Plays (deploy → backup) | 111 live, 0 backfilled. Closes: track-change 99, playback-stopped 9, pause-idle 3 |
+| Idle stretches (nothing playing, polling continued) | 2026-12-19T15:28Z → 16:26Z (≈ 1 h, after the deploy) · **2026-12-19T17:24:54Z → 2026-12-20T23:03:01Z (29.6 h)** · 2026-12-21T01:25:44Z → 04:15:53Z (2.8 h) · from 2026-12-21T06:22:15Z: at least 13.8 h to the backup. The log then shows a long run of token refreshes with no track decision, so it probably ran on well into 2026-12-22. Its end was not measured |
+| Token refreshes | Every few lines, all `refreshed successfully` |
+
+**Request volume, counted from the code, not measured.** The poll loop has no idle back-off. One poll is one
+`GET /me/player` every `POLL_INTERVAL_MS` whether anything plays or not (`src/nowPlayingService.ts`; `src/pollBackoff.ts`
+slows it only after a rate-limit refusal). At 7 s that is about 514 an hour. The 29.6 h stretch alone was about 15,000
+polls, and deploy → backup (52.75 h) about 27,000, plus enrichment and token calls.
+
+**Compared with before** (audit 2026-10-29, 2026-12-16, 2026-12-18): Machine 2's *running* container polled at **3 s**
+(about 1,200 an hour) through every earlier lockout. The 2026-10-29 lockout came after one overnight idle run and was
+the hours-long `QUOTA_EXCEEDED` quota (`Retry-After: 5923`). The owner's 5 s edit of 2026-10-30 never reached the
+container. The 7 s set on 2026-12-18 first took effect at this deploy, so the change is 3 s → 7 s (about 43% of the
+earlier request rate).
+
+**What this does and does not show.** The observation fits a quota that 3 s exceeded and 7 s does not. It does not
+prove that: there was one change and no control, Spotify's quota is undocumented and may itself have moved, and the
+earlier lockouts were not counted per window. Spotify's threshold is unknown. All we can say is that it lies above
+about 514 requests an hour sustained for 30 h.
+
+**If lockouts return**, compare against this baseline first:
+- `poll_ms` in `npm run deploy:remote -- status`: it must still be 7000 (the 3 s surprise came from a compose edit that never reached the container).
+- Whether another caller shares the Spotify app registration (the 2026-10-22/23 lockouts coincided with a walk environment on the same app).
+- The refusal's reason and `Retry-After`: a `spotify-wait` gap now records both (`observation_gap.spotify_reason`, `spotify_until`).
+- The length of the idle run before it. Issue #35 (a slower idle poll) is the filed lever.
+
+## 8. Live test on Machine 2: manual Pause → Resume (2026-12-22) — ✅ pass
+
+The owner, on Machine 2's page, with music playing throughout: **Pause** at 15:18:22Z, about 5 minutes with one whole
+track finishing, **Resume**, then **Settings → Create backup** (`spotify-backup-20261222T152507Z.tar.gz`, app
+`1.0.0-beta.11`, schema 9; its `history.db` SHA-256 matched the manifest; read read-only from a copy). Each check was
+set up so that it could come out positive: a track finishing during the pause gives the catch-up something to recover.
+
+| Check | Seen |
+|---|---|
+| Pause saved | `state/spotify-connection.json` read over the share while paused: `manualPause.since` 2026-12-22T15:18:22.202Z, `spotifyWait` null. After Resume: `manualPause` null |
+| Gate | log: `running → paused (pause)`; `denied 1 request(s) at web-api (paused; latest: liked-set)`; `paused → running (resume)`. No Spotify error while paused |
+| Gap | `observation_gap` 2: cause `paused`, 15:18:22.202Z → 15:23:37.541Z, `end_inferred` 0. It starts at the pause's own instant |
+| Play in progress at Pause | play 2416 closed `observation-paused`, ended 15:18:19Z (its last sample before the pause; BR-107.4) |
+| Catch-up after Resume | log: `[backfill] after the pause: 3 inserted, 47 already known`. One is the track that finished during the pause: play 2419, `backfilled`, 15:18:44Z → 15:22:28Z |
+| After Resume | the next track was evaluated by the rules as usual |
+
+**The other two inserted plays are not U12's.** Spotify's recently-played list gave two tracks the **same**
+`played_at`, 2026-12-21T07:11:29.410Z. That is 59 minutes after the live record of the first (play 2409, completed,
+ended 06:12:13Z). The second (play 2410) sat at 0 s progress, paused, and never played. The catch-up's dedup matches
+only an end near `played_at`, so it inserted a duplicate (2418) and a play that never happened (2417). No catch-up had
+run between them and this one. That Spotify stamped them late in one batch is inferred, not probed. Owner: **rows
+left in place** (`backfilled`, outcome `unknown`, 0 observations); the dedup filed as issue #41. U12 makes this more
+frequent, because the catch-up now also runs after every Resume.
+
+Not covered by this test: Spotify's own wait (FR-84), *Stay paused after the wait* with a real refusal, and the
+`trial` poll. Issue #44.
+

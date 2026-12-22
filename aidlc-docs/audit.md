@@ -1588,3 +1588,16 @@ anonymous manifest HTTP 200).
   identity, so the public repository never holds the track ids and times of the owner's listening.
 - **Measured** (history copy): the duplicate and continuation rules, applied to all 223 backfilled plays, match exactly
   one (2299). Awaiting the owner's approval of the FD.
+
+## 2026-12-22 — Standing approval for simple units; U14 FD, NFR and Infrastructure Design approved under it
+
+- **Owner**: *"These are fairly simple updates/fixes so please (using the guidance I've provided) assume approval for
+  the design tasks and only pause when you need me for something or if there's a question that doesn't have a clear
+  answer, or when you are ready test."* Applied to U14: the FD (BR-112…117) is **approved (assumed)**.
+- **NFR Design** (plan Q1–Q3 assumed A): `construction/u14-play-history-accuracy/nfr-design/` — patterns P-112…117,
+  logical components LC-110…116, property obligations PBT-111…116.
+- **Infrastructure Design** (plan Q1–Q2 assumed A): one release `1.0.0-beta.12` for #42 and U14 behind one
+  before-change backup; no compose, mount or setting change; a `:3011` rehearsal on a fresh backup of Machine 2.
+  Checked for the rollback (IN-U14-3): `observation_gap.causes` has no CHECK and older code reads it as text without
+  validation, so `not-running` rows are harmless to `1.0.0-beta.11`.
+- Next: Code Generation. The owner is asked for nothing until the rehearsal is ready to test.

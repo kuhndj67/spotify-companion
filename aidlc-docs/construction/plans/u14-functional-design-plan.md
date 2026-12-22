@@ -198,4 +198,4 @@ X) Other (please describe after [Answer]: tag below)
 - [x] `…/functional-design/domain-entities.md`: a running interval (the `not-running` gap); a catch-up entry and its
       verdict (`insert` | `duplicate` | `continuation` | `watched`); a removal identity
 - [x] No `frontend-components.md`: U14 changes no screen (a log line only)
-- [ ] `HANDOFF.md`, `aidlc-state.md`, `audit.md` updated; completion message; owner approval
+- [x] `HANDOFF.md`, `aidlc-state.md`, `audit.md` updated; completion message; owner approval

@@ -1469,3 +1469,11 @@ anonymous manifest HTTP 200).
   path (FR-84) has run only in the suite and on `:3011`; its live check is issue #44, an ongoing operations task.
 - Remaining unit: **U13 Team Operations**, not designed. Issues #29 (Spotify's reason and wait) and #30 (pause polling)
   look delivered by `1.0.0-beta.11`; not yet checked against the code or closed.
+
+## 2026-12-22 — U13 deferred to the backlog (owner)
+
+- **Owner**: *"Put U13 into the backlog (not a high priority unless others start contributing)."* U13 Team Operations
+  stays declared and unscheduled; it is taken up when a second contributor starts work. Marked in
+  `unit-of-work.md`, `execution-plan.md` and `aidlc-state.md`. NFR-35…39 unchanged (still U13's).
+- Consequence, noted: the W-items' move to GitHub Issues (NFR-35) is part of U13, so the backlog stays split between
+  `requirements.md` §5.1 and the issues until then.

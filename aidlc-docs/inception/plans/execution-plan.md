@@ -252,7 +252,7 @@ and changing it is a **security-posture decision**, surfaced rather than decided
 | **U10** Data Safety | Automatic backups before migration and release, one writer per database, developer data apart, App-only `update`, truthful snapshots (FR-76…80) · in-app newer-version notice (FR-81) | U6, U8, U9 |
 | **U11** Off-machine Deployment | The NAS target, under the chosen security posture, deployed by following U8's routine | U6, U7, U8, U9, U10 |
 | **U12** Spotify Request Budget | Pause and resume the Spotify connection in-app; a refusal waits out Spotify's `Retry-After`; a pause recorded as a gap (FR-83…85) | U0, U1, U5 |
-| **U13** Team Operations | Parallel work through reviewed PRs without conflicts in the AI-DLC records (NFR-35…39) | U8 |
+| **U13** Team Operations ⏸ *deferred to the backlog 2026-12-22 (owner): only if others start contributing* | Parallel work through reviewed PRs without conflicts in the AI-DLC records (NFR-35…39) | U8 |
 
 **Build order: U6 → U7 → U8 → U9** (Units Questions 4 and 5a, 2026-10-07). ⚠️ **Renumbered that day to match
 build order** — old U8 → U7, old U9 → U8, old U7 → U9; earlier `audit.md` entries keep the old numbers.

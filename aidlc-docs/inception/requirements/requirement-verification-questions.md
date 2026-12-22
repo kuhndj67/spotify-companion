@@ -1055,13 +1055,19 @@ backfilled). Each backfilled play was compared with the live plays around it:
 | Reading | Plays | Evidence |
 |---|---|---|
 | Wrong: a late, batched stamp | 2417, 2418 | One identical `played_at` for two tracks; the app was polling at the time (no `observation_gap`) |
-| Wrong: a duplicate of a live play | 259 | The same track ended live 1.9 s earlier (play 258). Inserted 2026-09-07, apparently before today's end-keyed dedup was in force |
-| Very likely wrong: one listen recorded twice | 90, 2299 | 2299 is the last 34 s of live play 2244, which closed `pause-idle` at 86 of 120 s. 90 ends 2.3 min after the live play 71 of the same track |
-| Unclear | 72 | First day of recording; Spotify's time is 6.5 min *before* the live play of that track |
+| Wrong: Spotify contradicts what the app watched | 259 | A **different** track: its implied span (02:03:52–02:07:18, 2026-09-07) lies inside live play 258 of another track, seen in 62 samples |
+| Wrong: one listen recorded twice | 2299 | The last 34 s of live play 2244 of the same track, which closed `pause-idle` at 86 of 120 s; it ends 152 s after that close |
+| Plausibly genuine | 90 | A **different** track from live play 71; it fits the track played after 71 while the app was down (live recording stopped at 23:23:00) |
+| Unclear | 72 | Spotify's end (14:08:52, 2026-08-26) falls 73 s after the app's first start, while it watched another track; either Spotify's record is wrong, or the track played before the start and was stamped late |
 | Plausibly genuine repeats | 1135, 1252, 1253, 1494, 1506, 1881, 2035, 2215 | The same track 1–5 h after a live play, with the app apparently down (live recording resumes right after) |
 
-So at most 6 of 223 backfilled rows are wrong, in three shapes (a late stamp, a near-duplicate, the continuation of
-a paused play), and a rule must not reject the 8 genuine repeats. ⚠️ A **wider tolerance** cannot separate them: play
+⚠️ *Corrected 2026-12-22, during U14's Functional Design*: this table first said 259 duplicated live play 258 (same track,
+1.9 s) and that 90 was very likely one listen recorded twice. **Both wrong**: a query's *same track* mark was read
+off the candidate's own row. Re-measured by track id, ISRC and title, as above. No historical row is a 60 s duplicate.
+
+So 4 of 223 backfilled rows are wrong (2417, 2418, 259, 2299) and 72 is unclear, in two shapes (Spotify contradicting
+what the app watched, the continuation of a paused play), and a rule must not reject the 9 plausible genuine plays
+(the 8 repeats and 90). ⚠️ A **wider tolerance** cannot separate them: play
 1252 is a plausible repeat 52 minutes after its live play, while 2418 is a duplicate 59 minutes after.
 
 **What decides it**: whether the app was **watching** when the track ended. When the poll was answering, the live
@@ -1077,8 +1083,8 @@ the track ended: stopped, paused, waiting out Spotify, or failing to poll. When 
 rejected. Two more cases are rejected wherever they fall: the same track ended live within 60 s (today's rule), and
 the **continuation of a live play** of the same track that closed stopped or idle, where the time fits what was left
 of it. The app then records when it is not running (a start, and an orderly stop), so *not watching* is known for
-every moment. Against the measured cases: rejects 2417 and 2418 (watched), 259 (60 s) and 2299 (continuation); keeps
-the 8 repeats (the app was down) ⭐ *recommended*
+every moment. Against the measured cases: rejects 2417, 2418 and 259 (watched; *259 corrected from "60 s"*) and 2299
+(continuation); keeps the 8 repeats and 90 (the app was down) ⭐ *recommended*
 
 B) **A wider tolerance**: the same track within 90 minutes of a live play is a duplicate. Simple, but it drops genuine
 repeats (1252, at 52 minutes, would be lost) and still misses a late stamp beyond 90 minutes
@@ -1099,13 +1105,14 @@ written exception, and Question 41's rule cannot be run over the old history as 
 recorded before U12.
 
 A) **A list, approved by row, removed by a migration.** Functional Design lists each candidate with its evidence
-(starting from the table above: 2417, 2418, 259, 2299, 90; 72 only if the evidence firms up). The owner approves the
+(starting from the table above: 2417, 2418, 259, 2299; 72 only if the evidence firms up; *90 removed from this list
+2026-12-22, see the correction above*). The owner approves the
 list. A migration deletes exactly those rows and their observations, with the automatic before-change backup (U10),
 on Machine 2's database only. The local fallback copy in `data/` is not touched. CONTRIBUTING's rule becomes: *never
 deleted, except rows the owner has approved as recorded in error, through a migration with a before-change backup*
 ⭐ *recommended*
 
-B) **Only the certain ones**: 2417, 2418, 259 (seen to be wrong), leaving 2299 and 90
+B) **Only the certain ones**: 2417, 2418, 259 (seen to be wrong), leaving 2299 *(90 was listed here too; corrected 2026-12-22)*
 
 X) Other (please describe after [Answer]: tag below)
 

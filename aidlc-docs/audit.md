@@ -1543,3 +1543,20 @@ anonymous manifest HTTP 200).
 - **Owner**: *"ratify FR-86 and FR-87 and start Functional Design"*. FR-86 (the catch-up records only listens the app
   missed) and FR-87 (plays recorded in error removed by an approved list) ratified as drafted (`requirements.md`
   §3.12). U14 enters Functional Design: plan and questions first (`construction/plans/u14-functional-design-plan.md`).
+
+## 2026-12-22 — ⚠️ Correction: plays 259 and 90 were misread (U14 evidence)
+
+- **Found while measuring for U14's Functional Design plan.** The 2026-12-22 entries above (U14 declared; Requirements
+  Questions 41–43) say play **259** duplicated live play 258 (the same track, 1.9 s apart) and play **90** was very
+  likely one listen recorded twice, ending 2.3 min after live play 71 *of the same track*. **Both are wrong.** The
+  query that listed neighbours marked the candidate's own row *SAME*, and I read the mark as belonging to the
+  neighbour. Re-measured by track id, ISRC and title:
+  - **259** is a *different* track; its implied span lies entirely inside live play 258 of another track (62 samples).
+    Still wrong, as a contradiction of what the app watched, not as a duplicate.
+  - **90** is a *different* track from 71; it fits the track played after 71 while the app was down. **Plausibly
+    genuine**: kept, and taken off Question 42's removal list.
+  - **72** stays unclear: its end falls 73 s after the app's first start, while it watched another track.
+  - No historical row is a within-60-s duplicate. Wrong: 2417, 2418, 259, 2299 (4 of 223); unclear: 72.
+- **Corrected in place**, the first text noted beside each: the evidence table and Questions 41–42
+  (`requirement-verification-questions.md`), FR-86's acceptance (*keeps 90* added; 259's reason) and §3.12's summary.
+  FR-86's rule and the owner's answers are unchanged; the correction is surfaced to the owner in the FD plan.

@@ -1118,6 +1118,26 @@ exists to break.**
 
 ---
 
+#### W-21 — Never request a fixed fact the database already holds
+
+**Raised 2026-12-22** by the owner while reviewing #42 and U14: *"Ideally we NEVER ask (Spotify, Musicbrainz, etc...)
+for information that is already in the database."* ⚠️ **Considered, deferred** (owner, same day: *"I don't think we
+need changes here (at least not now... maybe changes in the future)"*).
+
+**Measured** (Machine 2's backup of 2026-12-22T15:25Z): **739 of 2,155 live plays (34%)** were of a track already in
+the history. Per-track enrichment (`src/spotify/enrichment.ts`, one `GET /tracks/{id}`) caches in memory only, so
+after every restart it asks again for the ISRC, release date, album type, explicit flag and primary artist, all
+stored on the earlier play rows (an upper bound: repeats within one run are served from memory). Not stored: album
+art, the Spotify link, track number and total.
+
+**Not the same thing**, and kept as it is by the owner's reasoning that data changes over time: the followed-artists
+list (re-read when older than 10 min), the liked set (full re-read every 6 h; only a full read sees an unlike), and
+MusicBrainz label re-checks (90 days resolved, 30 days unknown; measurement parameters, P-3). Asking again is how a
+change is seen; the open question there is only how often.
+
+**When taken up**: serve enrichment for a known track from its stored plays; check first whether the now-playing
+answer already carries the art and link. The ISRC recovery already follows the rule since the #42 fix.
+
 #### W-20 — Frameless app window that scales to fit (enhancement)
 
 **Raised 2026-10-21** by the owner. ⚠️ **Logged, not built**; an **enhancement**, not a defect. It re-enters

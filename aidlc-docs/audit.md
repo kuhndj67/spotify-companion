@@ -1517,3 +1517,14 @@ anonymous manifest HTTP 200).
   and `execution-plan.md`, numbered after the deferred U13 and built before it. Nothing ratified, nothing built.
 - Branch `u14-inception`, stacked on `fix-isrc-recovery`, stacked on `u12-live-observation` (PR #45): all three append
   here. Not pushed.
+
+## 2026-12-22 — Request economy reviewed; W-21 logged, no change (owner)
+
+- **Owner**: *"Does the proposed plan minimize the number of redundant requests going out? Ideally we NEVER ask
+  (Spotify, Musicbrainz, etc...) for information that is already in the database."* Checked against the code: the #42
+  fix asks once per track and only for ISRCs not stored; U14's rule needs no request. Elsewhere, per-track enrichment
+  re-asks for stored facts after each restart (739 of 2,155 live plays, 34%, were of a known track; an upper bound),
+  and three caches re-read changing data (follows, 10 min; liked set, 6 h; MusicBrainz labels, 90/30 days).
+- **Owner**: *"The comment about data changing over time makes sense... I don't think we need changes here (at least
+  not now... maybe changes in the future). Leave U14 as accurate history and continue."* Logged as **W-21**
+  (`requirements.md` §5.1); U14's scope unchanged.

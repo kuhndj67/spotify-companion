@@ -1498,3 +1498,22 @@ anonymous manifest HTTP 200).
   the copy**; 23 plays (20 tracks) left for Spotify, which the probe says all answer; the label work set grows to
   62 plays, resolved over the following sweeps (25 per sweep through MusicBrainz).
 - Takes effect only with a release and a deploy (the owner's). Not pushed.
+
+## 2026-12-22 — U14 Play History Accuracy declared; Requirements Questions 41–43 written (issue #41)
+
+- **Owner** (question prompt): #41 *"New unit via Inception"* (Units Question 10 = A); the rows recorded in error:
+  *"with so few impacted records lets remove them to keep things simple (instead of having to deal with more records
+  that "don't fit" the labelling model)"*. This overrides CONTRIBUTING's *play rows are never deleted*; FR-87 drafts
+  the exception (an approved list, one migration, a before-change backup). The local fallback copy in `data/` stays
+  untouched.
+- **Measured** for the questions (Machine 2's backup of 2026-12-22T15:25Z, read-only copy): of 223 backfilled plays,
+  2417 and 2418 (a late, batched stamp) and 259 (a duplicate 1.9 s from a live play) are wrong; 2299 and 90 very
+  likely (one listen recorded twice); 72 unclear; 8 are plausible genuine repeats 1–5 h after a live play. A wider
+  tolerance cannot separate them (1252, a repeat at 52 min; 2418, a duplicate at 59 min). What separates them is
+  whether the app was watching, which `observation_gap` records for a running app since U12, and which nothing
+  records for a stopped one.
+- **Written**: Requirements Questions 41 (the rule), 42 (the old rows: by approved list), 43 (rejected entries: logged
+  only); draft FR-86 and FR-87 (`requirements.md` §3.12); Units Question 10 with its answer; U14 in `unit-of-work.md`
+  and `execution-plan.md`, numbered after the deferred U13 and built before it. Nothing ratified, nothing built.
+- Branch `u14-inception`, stacked on `fix-isrc-recovery`, stacked on `u12-live-observation` (PR #45): all three append
+  here. Not pushed.

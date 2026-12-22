@@ -1572,3 +1572,19 @@ anonymous manifest HTTP 200).
 - Questions: offline listening (Q1), the continuation window (Q2), the deciding instant (Q3), the sign of life (Q4),
   entries from before tracking (Q5), the removal list (Q6), a user story (Q7). Recommended: A throughout, with Q1's A
   only if the owner does not listen offline.
+
+## 2026-12-22 — U14 FD plan Q1–Q7 answered (all A); Functional Design written
+
+- **Owner** (question prompts, recommended options): Q1 = A (*"No / rarely"* offline listening: reject when the app
+  was observing, whatever it saw), Q2 = A (continuation window 30 min), Q3 = A (the entry's end decides), Q4 = A
+  (a sign of life every 60 s), Q5 = A (before tracking began: not observing), Q6 = A (remove 2417, 2418, 259, 2299;
+  keep 72 and 90: **FR-87's list approved**), Q7 = A (US-36).
+- ⚠️ **Correction to Q4's option**: it said a crash leaves up to 60 s read as *observing*. The reverse: the
+  `not-running` gap starts at the last sign of life, so up to 60 s **before** a crash is read as *not observing*, the
+  safe direction. Corrected in the plan; the answer stands.
+- **Written**: `construction/u14-play-history-accuracy/functional-design/` (business rules BR-112…117, domain
+  entities, business logic model); US-36 in `stories.md`. No frontend document: no screen changes.
+- ⚠️ **Surfaced, a privacy-posture choice** (BR-115.2): migration 11 matches the four rows by SHA-256 digests of their
+  identity, so the public repository never holds the track ids and times of the owner's listening.
+- **Measured** (history copy): the duplicate and continuation rules, applied to all 223 backfilled plays, match exactly
+  one (2299). Awaiting the owner's approval of the FD.

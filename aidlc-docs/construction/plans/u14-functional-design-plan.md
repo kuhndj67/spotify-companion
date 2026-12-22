@@ -1,7 +1,7 @@
 # U14 Functional Design Plan — Play History Accuracy
 
 **Date**: 2026-12-22 · **Stage**: CONSTRUCTION — Functional Design, Unit **U14** (Phase 5)
-**Status**: **Q1–Q7 open**, awaiting the owner.
+**Status**: **Q1–Q7 answered: all A** (owner, 2026-12-22). FD documents written, awaiting approval.
 **Workspace root**: `D:/Software/Spotify` · **Project type**: Brownfield
 **Inputs**: `unit-of-work.md` §U14 · **FR-86, FR-87** (`requirements.md` §3.12, ratified 2026-12-22) · Requirements
 Questions 41–43 (all A) · issue #41 · U1 (the catch-up, `src/history/RecentlyPlayedBackfill.ts`) · U10 (before-change
@@ -101,7 +101,7 @@ removal path)
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-22, question prompt: *"No / rarely"*).
 
 ### Q2 — How long after a stopped or idle play can its end still arrive?
 
@@ -117,7 +117,7 @@ later), which look like repeats
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-22, question prompt): 30 minutes.
 
 ### Q3 — Which instant decides "observing"?
 
@@ -130,7 +130,7 @@ start is only an estimate (`played_at` minus the duration, assuming no pause)
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-22, question prompt): the entry's end.
 
 ### Q4 — How the app knows when it was not running
 
@@ -143,7 +143,7 @@ read as *observing*
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-22, question prompt): a sign of life every 60 s. ⚠️ *Corrected 2026-12-22*: the option said a crash leaves up to 60 s read as *observing*. It is the reverse: the `not-running` gap starts at the last sign of life, so up to 60 s **before** a crash is read as *not observing*, the safe direction (an entry is inserted, not rejected). BR-113.4.
 
 ### Q5 — Entries from before the app recorded its running time
 
@@ -158,7 +158,7 @@ from real downtime before the upgrade
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-22, question prompt): as not observing.
 
 ### Q6 — The removal list (FR-87: your approval)
 
@@ -172,7 +172,7 @@ B) **The four and 72**
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-22, question prompt): the four, 2417, 2418, 259, 2299. Keep 72 and 90.
 
 ### Q7 — Does U14 add a user story?
 
@@ -183,19 +183,19 @@ B) No story: FR-86 and FR-87 are enough
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-22, question prompt): US-36.
 
 ---
 
 ## 5. Plan: after the answers
 
-- [ ] Collect Q1–Q7; ask follow-ups for anything ambiguous (rule Step 5)
-- [ ] `construction/u14-play-history-accuracy/functional-design/business-logic-model.md`: running intervals and their
+- [x] Collect Q1–Q7; ask follow-ups for anything ambiguous (rule Step 5): all A, no follow-up needed
+- [x] `construction/u14-play-history-accuracy/functional-design/business-logic-model.md`: running intervals and their
       recording; the catch-up's judgement in order, as a pure function; the removal migration
-- [ ] `…/functional-design/business-rules.md`: BR-… *observing* defined; the three rejections and their order; the
+- [x] `…/functional-design/business-rules.md`: BR-… *observing* defined; the three rejections and their order; the
       window (Q2); before tracking (Q5); the sign of life (Q4); the removal by full identity, skip and count; the log
       line; the replay over the measured cases as the acceptance (FR-86); CONTRIBUTING's exception (FR-87)
-- [ ] `…/functional-design/domain-entities.md`: a running interval (the `not-running` gap); a catch-up entry and its
+- [x] `…/functional-design/domain-entities.md`: a running interval (the `not-running` gap); a catch-up entry and its
       verdict (`insert` | `duplicate` | `continuation` | `watched`); a removal identity
-- [ ] No `frontend-components.md`: U14 changes no screen (a log line only)
+- [x] No `frontend-components.md`: U14 changes no screen (a log line only)
 - [ ] `HANDOFF.md`, `aidlc-state.md`, `audit.md` updated; completion message; owner approval

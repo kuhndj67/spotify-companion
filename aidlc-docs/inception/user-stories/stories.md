@@ -744,6 +744,19 @@ and the history knows when it was not watching.
 
 *Covers FR-83, FR-84, FR-85 · Persona P1 · Source: U12 FD plan Q12 = A (2026-12-17)*
 
+### US-36 — My play history holds each listen once, and nothing that was not a listen ⬜
+**As** the Listener, **I want** the plays the app recovers from Spotify's history to be only the ones it could not
+have seen itself, **so that** my history, its counts and its labels describe what I actually listened to.
+
+**Acceptance criteria**
+- [ ] A play the app watched is never recorded a second time from Spotify's history, nor is a play Spotify places at
+      a time the app was watching
+- [ ] The rest of a paused play, finished later, is not recorded as a second play
+- [ ] Plays I made while the app was stopped are still recovered, including a repeat of a track played earlier
+- [ ] The plays recorded in error that I approved are gone, and nothing else is
+
+*Covers FR-86, FR-87 · Persona P1 · Source: U14 FD plan Q7 = A (2026-12-22)*
+
 ---
 
 ## INVEST Validation
@@ -787,6 +800,7 @@ and the history knows when it was not watching.
 | | | FR-76, 79, 80, 81, 82 | US-33 |
 | | | NFR-29 | US-34 |
 | | | FR-83, 84, 85 | US-35 |
+| | | FR-86, 87 | US-36 |
 
 **All in-scope functional requirements are covered.** FR-55 was withdrawn on 2026-08-25 and moved
 to the wishlist (§5.1, W-1); US-27 is retained as a **deferred** story documenting why, and is

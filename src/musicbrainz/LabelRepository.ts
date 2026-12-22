@@ -124,6 +124,9 @@ export interface PlayLabelPointers {
   labelUnknownReason: UnknownReason | null;
 }
 
+/** What Spotify answered when asked for a missing ISRC and gave none (issue #42; `play.isrc_lookup`). */
+export type IsrcLookupAnswer = 'no-isrc' | 'not-found';
+
 /** One play awaiting label work. */
 export interface PlayNeedingLabels {
   playId: number;
@@ -201,8 +204,32 @@ export interface LabelRepository {
    */
   listPlaysNeedingLabels(limit: number): PlayNeedingLabels[];
 
-  /** Plays whose ISRC is missing but whose `track_id` can recover it (BR-8.1). */
+  /**
+   * Plays whose ISRC is missing but whose `track_id` can recover it (BR-8.1): `isrc IS NULL` and Spotify has not
+   * already answered without one (`isrc_lookup IS NULL`, issue #42). Without that terminator the same plays came back
+   * every sweep and cost the same requests again.
+   */
   listPlaysNeedingIsrc(limit: number): PlayNeedingLabels[];
+
+  /**
+   * Fills a missing ISRC from another play of the same track, with no request (issue #42). Only where the track has
+   * exactly **one** distinct ISRC on record, so an ambiguity is never resolved by picking one. Never overwrites an
+   * ISRC. Returns the number of plays filled.
+   */
+  copyIsrcsFromSameTrack(): number;
+
+  /**
+   * Stores the ISRC Spotify returned for `trackId` on every play of that track still lacking one (BR-8.1). Never
+   * overwrites an ISRC, and clears any `isrc_lookup` mark on the rows it fills. Returns the number of plays filled.
+   */
+  recordRecoveredIsrc(trackId: string, isrc: string): number;
+
+  /**
+   * Records that Spotify answered **without** an ISRC for `trackId` (`no-isrc`: 200 without one; `not-found`: 404 or
+   * 204), on the plays still lacking one, so the next sweep does not ask again (issue #42). Never for a failure or a
+   * refusal. Returns the number of plays marked.
+   */
+  markIsrcUnavailable(trackId: string, answer: IsrcLookupAnswer): number;
 
   /**
    * Keys whose newest resolution has aged past its TTL.

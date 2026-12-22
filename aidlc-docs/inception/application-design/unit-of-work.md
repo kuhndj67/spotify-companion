@@ -42,6 +42,7 @@ tractable units while still shipping as one runnable checkpoint.
 | **U11** | 5 | Off-machine Deployment | Deployment | Reachable and fully working from a second machine, **deployed by following U8's install routine** |
 | **U12** | 5 | Spotify Request Budget | Feature | The Spotify connection can be paused and resumed without stopping the container, a refusal with a wait pauses until Spotify's time, and a pause is recorded as a gap, **+ live on Machine 2** (declared 2026-12-16) |
 | **U13** | 5 | Team Operations | Process | Two contributors work in parallel units through reviewed PRs **with no conflict in the AI-DLC records** (declared 2026-10-12). ⏸ **Deferred to the backlog** 2026-12-22 (owner): only if others start contributing |
+| **U14** | 5 | Play History Accuracy | Feature | The catch-up records only listens the app missed, the plays recorded in error are removed by an approved list, **+ live on Machine 2** (declared 2026-12-22; built before the deferred U13) |
 
 ⚠️ **Phase 5's units were renumbered on 2026-10-07** to match build order (Units Question 5a = A). Old → new:
 U8 → **U7**, U9 → **U8**, U7 → **U9**. `audit.md` entries written before that date use the old numbers.
@@ -391,6 +392,20 @@ a pause recorded as a gap in observation. From Requirements Questions 38–40 (i
 **Depends on**: U0 (the poll, the connector, the Web API client), U1 (history, which records the gap), U5 (a skip is a
 Spotify request the gate must stop). **Not** a dependency of U11; built alongside U11's Step 17. **Not in it**:
 idle and client-aware polling (issue #35). **Stories**: to be settled in its FD.
+
+---
+
+## U14 — Play History Accuracy *(Phase 5)* — declared 2026-12-22, NOT YET DESIGNED
+
+**Purpose**: the play history holds every listen once and nothing that was not a listen. The catch-up recovers what
+the app did not see; it must not add what the app did see, or what Spotify stamped late (issue #41). Added by Units
+**Question 10 = A** after the owner set the goal *"keep our play history as accurate as possible"* (2026-12-22).
+
+**Requirements**: **FR-86** (the catch-up records only listens the app missed) · **FR-87** (plays recorded in error
+removed by an approved list), ✅ ratified 2026-12-22 (Requirements Questions 41–43, all A).
+
+**Depends on**: U1 (the catch-up), U10 (before-change backups), U12 (`observation_gap`). Numbered after U13, built
+before it (U13 is deferred). Issue #42 (ISRCs) is a fix outside this unit.
 
 ---
 

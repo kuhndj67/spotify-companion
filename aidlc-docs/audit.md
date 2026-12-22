@@ -1477,3 +1477,86 @@ anonymous manifest HTTP 200).
   `unit-of-work.md`, `execution-plan.md` and `aidlc-state.md`. NFR-35…39 unchanged (still U13's).
 - Consequence, noted: the W-items' move to GitHub Issues (NFR-35) is part of U13, so the backlog stays split between
   `requirements.md` §5.1 and the issues until then.
+
+## 2026-12-22 — Issue #42 fixed on `fix-isrc-recovery` (a fix: BR-8.1 already specified it)
+
+- **Owner**: *"lets address #41 and #42... the goal is to keep our play history as accurate as possible"*; for #42,
+  *"Fix now, small schema mark"* (a question prompt; recommended option).
+- **Measured first** (Machine 2's backup of 2026-12-22T15:25Z, read-only copy): **82 backfilled plays (72 tracks) had
+  no ISRC and therefore no label verdict** (BR-8.3 scans plays *with* one); all from August 2026, since when the
+  catch-up stores the ISRC itself. 52 of the 72 tracks already had an ISRC on another play; 0 of 1,528 tracks carry
+  two different ISRCs. The work-set query always returned the same 25 newest plays, so the other 57 were never tried.
+- **Probed live** (this PC, one token refresh, no new refresh token returned, nothing written): `GET /v1/tracks/{id}`
+  for the 20 tracks with no ISRC anywhere returned `200` with `external_ids.isrc` for **all 20**. Positive control: a
+  live play's track returned exactly its stored ISRC.
+- **Fix**: migration 10 adds `play.isrc_lookup` (`no-isrc` | `not-found`, what Spotify answered; the work set's
+  terminator, never set on a failure or refusal). The sweep copies an ISRC from another play of the same track (no
+  request, only where exactly one is known), then asks Spotify once per remaining track and **stores** the answer. The
+  startup log line reports the ISRC counts. Tests: 14 new; five deliberate breakages each caught (drop the store,
+  drop the terminator, copy despite an ambiguity, mark on a failure, overwrite an ISRC). `npm run verify` green.
+- **Replayed on a copy of Machine 2's history** (no Spotify client): migration 9 → 10 applied; **59 plays filled by
+  the copy**; 23 plays (20 tracks) left for Spotify, which the probe says all answer; the label work set grows to
+  62 plays, resolved over the following sweeps (25 per sweep through MusicBrainz).
+- Takes effect only with a release and a deploy (the owner's). Not pushed.
+
+## 2026-12-22 — U14 Play History Accuracy declared; Requirements Questions 41–43 written (issue #41)
+
+- **Owner** (question prompt): #41 *"New unit via Inception"* (Units Question 10 = A); the rows recorded in error:
+  *"with so few impacted records lets remove them to keep things simple (instead of having to deal with more records
+  that "don't fit" the labelling model)"*. This overrides CONTRIBUTING's *play rows are never deleted*; FR-87 drafts
+  the exception (an approved list, one migration, a before-change backup). The local fallback copy in `data/` stays
+  untouched.
+- **Measured** for the questions (Machine 2's backup of 2026-12-22T15:25Z, read-only copy): of 223 backfilled plays,
+  2417 and 2418 (a late, batched stamp) and 259 (a duplicate 1.9 s from a live play) are wrong; 2299 and 90 very
+  likely (one listen recorded twice); 72 unclear; 8 are plausible genuine repeats 1–5 h after a live play. A wider
+  tolerance cannot separate them (1252, a repeat at 52 min; 2418, a duplicate at 59 min). What separates them is
+  whether the app was watching, which `observation_gap` records for a running app since U12, and which nothing
+  records for a stopped one.
+- **Written**: Requirements Questions 41 (the rule), 42 (the old rows: by approved list), 43 (rejected entries: logged
+  only); draft FR-86 and FR-87 (`requirements.md` §3.12); Units Question 10 with its answer; U14 in `unit-of-work.md`
+  and `execution-plan.md`, numbered after the deferred U13 and built before it. Nothing ratified, nothing built.
+- Branch `u14-inception`, stacked on `fix-isrc-recovery`, stacked on `u12-live-observation` (PR #45): all three append
+  here. Not pushed.
+
+## 2026-12-22 — Request economy reviewed; W-21 logged, no change (owner)
+
+- **Owner**: *"Does the proposed plan minimize the number of redundant requests going out? Ideally we NEVER ask
+  (Spotify, Musicbrainz, etc...) for information that is already in the database."* Checked against the code: the #42
+  fix asks once per track and only for ISRCs not stored; U14's rule needs no request. Elsewhere, per-track enrichment
+  re-asks for stored facts after each restart (739 of 2,155 live plays, 34%, were of a known track; an upper bound),
+  and three caches re-read changing data (follows, 10 min; liked set, 6 h; MusicBrainz labels, 90/30 days).
+- **Owner**: *"The comment about data changing over time makes sense... I don't think we need changes here (at least
+  not now... maybe changes in the future). Leave U14 as accurate history and continue."* Logged as **W-21**
+  (`requirements.md` §5.1); U14's scope unchanged.
+
+## 2026-12-22 — U14 Requirements Questions 41–43 answered (A, A, A)
+
+- **Owner** (question prompt, recommended options): Q41 = **A** (the catch-up inserts an entry only when the app was
+  not watching; the 60 s duplicate and the continuation of a paused live play are rejected wherever they fall; the
+  app records when it is not running). Q42 = **A** (an approved list, one migration, the before-change backup,
+  Machine 2 only, `data/` untouched, CONTRIBUTING's written exception). Q43 = **A** (rejected entries counted and
+  logged, kept nowhere). FR-86 and FR-87 already read this way; they await ratification.
+- **Owner**: *"Push both, open PRs"* for `fix-isrc-recovery` and `u14-inception`.
+
+## 2026-12-22 — FR-86 and FR-87 ratified; U14 Functional Design started (owner)
+
+- **Owner**: *"ratify FR-86 and FR-87 and start Functional Design"*. FR-86 (the catch-up records only listens the app
+  missed) and FR-87 (plays recorded in error removed by an approved list) ratified as drafted (`requirements.md`
+  §3.12). U14 enters Functional Design: plan and questions first (`construction/plans/u14-functional-design-plan.md`).
+
+## 2026-12-22 — ⚠️ Correction: plays 259 and 90 were misread (U14 evidence)
+
+- **Found while measuring for U14's Functional Design plan.** The 2026-12-22 entries above (U14 declared; Requirements
+  Questions 41–43) say play **259** duplicated live play 258 (the same track, 1.9 s apart) and play **90** was very
+  likely one listen recorded twice, ending 2.3 min after live play 71 *of the same track*. **Both are wrong.** The
+  query that listed neighbours marked the candidate's own row *SAME*, and I read the mark as belonging to the
+  neighbour. Re-measured by track id, ISRC and title:
+  - **259** is a *different* track; its implied span lies entirely inside live play 258 of another track (62 samples).
+    Still wrong, as a contradiction of what the app watched, not as a duplicate.
+  - **90** is a *different* track from 71; it fits the track played after 71 while the app was down. **Plausibly
+    genuine**: kept, and taken off Question 42's removal list.
+  - **72** stays unclear: its end falls 73 s after the app's first start, while it watched another track.
+  - No historical row is a within-60-s duplicate. Wrong: 2417, 2418, 259, 2299 (4 of 223); unclear: 72.
+- **Corrected in place**, the first text noted beside each: the evidence table and Questions 41–42
+  (`requirement-verification-questions.md`), FR-86's acceptance (*keeps 90* added; 259's reason) and §3.12's summary.
+  FR-86's rule and the owner's answers are unchanged; the correction is surfaced to the owner in the FD plan.

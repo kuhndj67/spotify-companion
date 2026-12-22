@@ -8,6 +8,10 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
 import { SqliteHistoryRepository } from '../src/history/SqliteHistoryRepository.js';
 import { MIGRATIONS } from '../src/history/migrations.js';
@@ -348,6 +352,92 @@ describe('the backfill work set is derived from the database (P-5)', () => {
     assert.equal(needing.length, 1);
     assert.equal(needing[0]?.trackId, 'a');
     store.close();
+  });
+});
+
+describe('ISRC recovery stores what it learns (issue #42; BR-8.1, BR-8.2)', () => {
+  it('copies an ISRC from another play of the same track, and only into plays lacking one', () => {
+    const store = repo();
+    const known = store.recordPlay(play({ trackId: 'a', isrc: 'USAAA0000001' }), trail);
+    const missing1 = store.recordPlay(play({ trackId: 'a', isrc: null, provenance: 'backfilled' }), trail);
+    const missing2 = store.recordPlay(play({ trackId: 'a', isrc: null, provenance: 'backfilled' }), trail);
+    const otherTrack = store.recordPlay(play({ trackId: 'b', isrc: null, provenance: 'backfilled' }), trail);
+
+    assert.equal(store.copyIsrcsFromSameTrack(), 2);
+    assert.equal(store.getPlay(missing1)?.isrc, 'USAAA0000001');
+    assert.equal(store.getPlay(missing2)?.isrc, 'USAAA0000001');
+    assert.equal(store.getPlay(known)?.isrc, 'USAAA0000001');
+    assert.equal(store.getPlay(otherTrack)?.isrc, null, 'a track with no ISRC anywhere is left for Spotify');
+    assert.deepEqual(store.listPlaysNeedingIsrc(10).map((p) => p.trackId), ['b']);
+    assert.equal(store.copyIsrcsFromSameTrack(), 0, 'idempotent');
+    store.close();
+  });
+
+  it('never resolves an ambiguity: a track with two different ISRCs on record is not copied from', () => {
+    const store = repo();
+    store.recordPlay(play({ trackId: 'a', isrc: 'USAAA0000001' }), trail);
+    store.recordPlay(play({ trackId: 'a', isrc: 'USAAA0000002' }), trail);
+    const missing = store.recordPlay(play({ trackId: 'a', isrc: null, provenance: 'backfilled' }), trail);
+    assert.equal(store.copyIsrcsFromSameTrack(), 0);
+    assert.equal(store.getPlay(missing)?.isrc, null);
+    store.close();
+  });
+
+  it('stores a recovered ISRC on every play of the track lacking one, and never overwrites one', () => {
+    const store = repo();
+    const keep = store.recordPlay(play({ trackId: 'a', isrc: 'USKEEP000001' }), trail);
+    const fill1 = store.recordPlay(play({ trackId: 'a', isrc: null, provenance: 'backfilled' }), trail);
+    const fill2 = store.recordPlay(play({ trackId: 'a', isrc: null, provenance: 'backfilled' }), trail);
+    const other = store.recordPlay(play({ trackId: 'b', isrc: null, provenance: 'backfilled' }), trail);
+
+    assert.equal(store.recordRecoveredIsrc('a', 'USNEW0000001'), 2);
+    assert.equal(store.getPlay(keep)?.isrc, 'USKEEP000001');
+    assert.equal(store.getPlay(fill1)?.isrc, 'USNEW0000001');
+    assert.equal(store.getPlay(fill2)?.isrc, 'USNEW0000001');
+    assert.equal(store.getPlay(other)?.isrc, null);
+    store.close();
+  });
+
+  it("a track Spotify answered without an ISRC leaves the work set; clearing the mark by a later ISRC fills it", () => {
+    const store = repo();
+    store.recordPlay(play({ trackId: 'a', isrc: null, provenance: 'backfilled' }), trail);
+    store.recordPlay(play({ trackId: 'b', isrc: null, provenance: 'backfilled' }), trail);
+
+    assert.equal(store.markIsrcUnavailable('a', 'no-isrc'), 1);
+    assert.deepEqual(store.listPlaysNeedingIsrc(10).map((p) => p.trackId), ['b']);
+    assert.equal(store.markIsrcUnavailable('b', 'not-found'), 1);
+    assert.equal(store.listPlaysNeedingIsrc(10).length, 0);
+
+    // A later ISRC (a copy from a new live play) still fills a marked play.
+    store.recordPlay(play({ trackId: 'a', isrc: 'USAAA0000001' }), trail);
+    assert.equal(store.copyIsrcsFromSameTrack(), 1);
+    store.close();
+  });
+
+  it('records which answer Spotify gave, on the plays still lacking an ISRC only', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'isrc-lookup-'));
+    const file = join(dir, 'history.db');
+    try {
+      const store = new SqliteHistoryRepository(file);
+      const withIsrc = store.recordPlay(play({ trackId: 'a', isrc: 'USAAA0000001' }), trail);
+      const missing = store.recordPlay(play({ trackId: 'a', isrc: null, provenance: 'backfilled' }), trail);
+      const gone = store.recordPlay(play({ trackId: 'g', isrc: null, provenance: 'backfilled' }), trail);
+      // Two distinct ISRCs block the copy, so track 'a' still has a play lacking one.
+      store.recordPlay(play({ trackId: 'a', isrc: 'USAAA0000002' }), trail);
+      store.markIsrcUnavailable('a', 'no-isrc');
+      store.markIsrcUnavailable('g', 'not-found');
+      store.close();
+
+      const db = new DatabaseSync(file, { readOnly: true });
+      const lookup = (id: number) =>
+        (db.prepare('SELECT isrc_lookup FROM play WHERE id = ?').get(id) as { isrc_lookup: string | null }).isrc_lookup;
+      assert.equal(lookup(missing), 'no-isrc');
+      assert.equal(lookup(gone), 'not-found');
+      assert.equal(lookup(withIsrc), null, 'a play that has its ISRC is never marked');
+      db.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

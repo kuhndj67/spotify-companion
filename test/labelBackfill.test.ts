@@ -16,6 +16,7 @@ import { LabelEnrichmentService } from '../src/musicbrainz/LabelEnrichmentServic
 import { MusicBrainzClient } from '../src/musicbrainz/MusicBrainzClient.js';
 import { RequestQueue } from '../src/musicbrainz/RequestQueue.js';
 import type { NewPlayRecord } from '../src/history/types.js';
+import type { SpotifyWebApiClient } from '../src/spotify/webApiClient.js';
 
 function instantQueue(): RequestQueue {
   let now = 0;
@@ -426,6 +427,103 @@ describe('backfill', () => {
     const [first, second] = await Promise.all([job.runOnce(), job.runOnce()]);
 
     assert.equal(first.labelsResolved + second.labelsResolved, 1, 'the work is done exactly once');
+    repository.close();
+  });
+});
+
+/** A Spotify client double for `GET /tracks/{id}`: answers by track id and counts every call. */
+function spotify(answer: (trackId: string) => unknown) {
+  const asked: string[] = [];
+  const client = {
+    get: async (path: string) => {
+      const trackId = path.replace('/tracks/', '');
+      asked.push(trackId);
+      const r = answer(trackId);
+      if (r instanceof Error) throw r;
+      return r;
+    },
+  } as unknown as SpotifyWebApiClient;
+  return { client, asked };
+}
+
+describe('ISRC recovery (issue #42): asked once, stored, and the labels follow', () => {
+  const backfilled = (trackId: string) => play({ trackId, isrc: null, provenance: 'backfilled' });
+
+  it('regression: a second sweep sends NO request, because the first stored the ISRCs', async () => {
+    const { repository, cache, enrichment } = makeStack(labelledFetch('Sub Pop'));
+    repository.recordPlay(backfilled('a'), []);
+    repository.recordPlay(backfilled('b'), []);
+    const s = spotify((id) => ({ external_ids: { isrc: `US${id.toUpperCase()}0000001` } }));
+    const job = new LabelBackfillJob({ repository, cache, enrichment, api: s.client });
+
+    const first = await job.runOnce();
+    assert.equal(first.isrcsRecovered, 2);
+    assert.deepEqual([...s.asked].sort(), ['a', 'b']);
+
+    const second = await job.runOnce();
+    assert.equal(s.asked.length, 2, 'the same tracks were asked again: the ISRC was not stored (issue #42)');
+    assert.equal(second.isrcsRecovered, 0);
+    repository.close();
+  });
+
+  it('a recovered ISRC lets the same sweep resolve the play\'s label (BR-8.3 scans plays WITH an ISRC)', async () => {
+    const { repository, cache, enrichment } = makeStack(labelledFetch('Sub Pop'));
+    const id = repository.recordPlay(backfilled('a'), []);
+    const s = spotify(() => ({ external_ids: { isrc: 'USAAA0000001' } }));
+
+    const report = await new LabelBackfillJob({ repository, cache, enrichment, api: s.client }).runOnce();
+    assert.equal(report.labelsResolved, 1);
+    assert.equal(repository.getPlay(id)?.isrc, 'USAAA0000001');
+    assert.equal(repository.listPlaysNeedingLabels(10).length, 0);
+    repository.close();
+  });
+
+  it('copies from another play of the same track first, with no Spotify request (and with no client at all)', async () => {
+    const { repository, cache, enrichment } = makeStack(labelledFetch('Sub Pop'));
+    repository.recordPlay(play({ trackId: 'a', isrc: 'USAAA0000001' }), []);
+    const id = repository.recordPlay(backfilled('a'), []);
+
+    const report = await new LabelBackfillJob({ repository, cache, enrichment, api: null }).runOnce();
+    assert.equal(report.isrcsCopied, 1);
+    assert.equal(repository.getPlay(id)?.isrc, 'USAAA0000001');
+
+    const s = spotify(() => ({ external_ids: { isrc: 'USWRONG00001' } }));
+    await new LabelBackfillJob({ repository, cache, enrichment, api: s.client }).runOnce();
+    assert.equal(s.asked.length, 0, 'nothing left to ask Spotify');
+    repository.close();
+  });
+
+  it('an answer without an ISRC (200 without one, or 404) is recorded and not asked again', async () => {
+    const { repository, cache, enrichment } = makeStack(labelledFetch('Sub Pop'));
+    repository.recordPlay(backfilled('none'), []);
+    repository.recordPlay(backfilled('gone'), []);
+    const s = spotify((id) => (id === 'none' ? { external_ids: {} } : null));
+    const job = new LabelBackfillJob({ repository, cache, enrichment, api: s.client });
+
+    const first = await job.runOnce();
+    assert.equal(first.isrcsUnavailable, 2);
+    await job.runOnce();
+    assert.equal(s.asked.length, 2, 'a track Spotify has no ISRC for was asked again');
+    repository.close();
+  });
+
+  it('control: a failed lookup records nothing, so the next sweep asks again (a transient failure is never permanent)', async () => {
+    const { repository, cache, enrichment } = makeStack(labelledFetch('Sub Pop'));
+    const id = repository.recordPlay(backfilled('a'), []);
+    let fail = true;
+    const s = spotify(() => (fail ? new Error('GET /tracks/a failed (500).') : { external_ids: { isrc: 'USAAA0000001' } }));
+    const job = new LabelBackfillJob({ repository, cache, enrichment, api: s.client });
+
+    const first = await job.runOnce();
+    assert.equal(first.errors, 1);
+    assert.equal(first.isrcsUnavailable, 0);
+    assert.equal(repository.listPlaysNeedingIsrc(10).length, 1, 'still in the work set');
+
+    fail = false;
+    const second = await job.runOnce();
+    assert.equal(s.asked.length, 2);
+    assert.equal(second.isrcsRecovered, 1);
+    assert.equal(repository.getPlay(id)?.isrc, 'USAAA0000001');
     repository.close();
   });
 });

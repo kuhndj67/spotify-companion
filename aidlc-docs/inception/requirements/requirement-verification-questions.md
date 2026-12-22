@@ -1034,3 +1034,102 @@ B) **A restart resumes**: simpler, but a reboot or an update quietly undoes the 
 X) Other (please describe after [Answer]: tag below)
 
 [Answer]: **A** (owner, 2026-12-16: *"yes, approve all three and start U12 design"*, approving Question 40 = A, the two-way reading of "override" in Question 39, and FR-83…85 including FR-85).
+
+---
+
+## Play-history accuracy round — issue #41 (added 2026-12-22)
+
+**Why**: the owner (2026-12-22): *"lets address #41 and #42... the goal is to keep our play history as accurate as
+possible."* #42 is a fix (BR-8.1 already specified it; branch `fix-isrc-recovery`). #41 changes **which plays are
+recorded**, so it re-enters Inception (owner, question prompt: *"New unit via Inception"*).
+
+**What #41 is.** The catch-up (`RecentlyPlayedBackfill`, at startup and, since U12, after every Resume) inserts each
+`recently-played` entry unless the same track **ended within 60 s** of its `played_at` (`hasPlayNearEnd`). That rule
+assumes Spotify's `played_at` is the moment the track finished. On 2026-12-21 it was not: two entries carried **one
+identical `played_at`**, 59 minutes after the live record. One duplicated a live play; the other was a track that sat
+at 0 s, paused, and never played. Both were inserted (plays 2417, 2418) on 2026-12-22.
+
+**Measured across the whole history** (Machine 2's backup of 2026-12-22T15:25Z, read-only copy: 2,378 plays, 223
+backfilled). Each backfilled play was compared with the live plays around it:
+
+| Reading | Plays | Evidence |
+|---|---|---|
+| Wrong: a late, batched stamp | 2417, 2418 | One identical `played_at` for two tracks; the app was polling at the time (no `observation_gap`) |
+| Wrong: Spotify contradicts what the app watched | 259 | A **different** track: its implied span (02:03:52–02:07:18, 2026-09-07) lies inside live play 258 of another track, seen in 62 samples |
+| Wrong: one listen recorded twice | 2299 | The last 34 s of live play 2244 of the same track, which closed `pause-idle` at 86 of 120 s; it ends 152 s after that close |
+| Plausibly genuine | 90 | A **different** track from live play 71; it fits the track played after 71 while the app was down (live recording stopped at 23:23:00) |
+| Unclear | 72 | Spotify's end (14:08:52, 2026-08-26) falls 73 s after the app's first start, while it watched another track; either Spotify's record is wrong, or the track played before the start and was stamped late |
+| Plausibly genuine repeats | 1135, 1252, 1253, 1494, 1506, 1881, 2035, 2215 | The same track 1–5 h after a live play, with the app apparently down (live recording resumes right after) |
+
+⚠️ *Corrected 2026-12-22, during U14's Functional Design*: this table first said 259 duplicated live play 258 (same track,
+1.9 s) and that 90 was very likely one listen recorded twice. **Both wrong**: a query's *same track* mark was read
+off the candidate's own row. Re-measured by track id, ISRC and title, as above. No historical row is a 60 s duplicate.
+
+So 4 of 223 backfilled rows are wrong (2417, 2418, 259, 2299) and 72 is unclear, in two shapes (Spotify contradicting
+what the app watched, the continuation of a paused play), and a rule must not reject the 9 plausible genuine plays
+(the 8 repeats and 90). ⚠️ A **wider tolerance** cannot separate them: play
+1252 is a plausible repeat 52 minutes after its live play, while 2418 is a duplicate 59 minutes after.
+
+**What decides it**: whether the app was **watching** when the track ended. When the poll was answering, the live
+record is the better witness, and a `recently-played` entry it did not see is a contradiction, not a missed play. The
+catch-up exists for time the app was **not** watching. Since U12, `observation_gap` records when a **running** app was
+not watching. It does **not** record time the app was not running: an orderly stop leaves no row, and nothing records
+a start. That has to be added for the rule to work (Functional Design).
+
+## Question 41 — When is a `recently-played` entry a listen the app missed?
+
+A) **Only when the app was not watching.** The catch-up inserts an entry only if the app was **not observing** when
+the track ended: stopped, paused, waiting out Spotify, or failing to poll. When the app was watching, the entry is
+rejected. Two more cases are rejected wherever they fall: the same track ended live within 60 s (today's rule), and
+the **continuation of a live play** of the same track that closed stopped or idle, where the time fits what was left
+of it. The app then records when it is not running (a start, and an orderly stop), so *not watching* is known for
+every moment. Against the measured cases: rejects 2417, 2418 and 259 (watched; *259 corrected from "60 s"*) and 2299
+(continuation); keeps the 8 repeats and 90 (the app was down) ⭐ *recommended*
+
+B) **A wider tolerance**: the same track within 90 minutes of a live play is a duplicate. Simple, but it drops genuine
+repeats (1252, at 52 minutes, would be lost) and still misses a late stamp beyond 90 minutes
+
+C) **A only for the future**: as A, but without recording when the app is not running. Until U12 nothing recorded
+watching either, so the rule could not tell for older periods
+
+X) Other (please describe after [Answer]: tag below)
+
+[Answer]: **A** (owner, 2026-12-22, question prompt): only when the app was not watching; plus the 60 s duplicate and the continuation of a paused live play; the app records when it is not running.
+
+## Question 42 — The rows already recorded wrongly
+
+The owner has decided they are **removed** (question prompt, 2026-12-22: *"with so few impacted records lets remove
+them to keep things simple (instead of having to deal with more records that "don't fit" the labelling model)"*). That
+overrides CONTRIBUTING's rule *play rows are never deleted or relabelled to tidy a display*, so the rule gains a
+written exception, and Question 41's rule cannot be run over the old history as it stands, because *watching* was not
+recorded before U12.
+
+A) **A list, approved by row, removed by a migration.** Functional Design lists each candidate with its evidence
+(starting from the table above: 2417, 2418, 259, 2299; 72 only if the evidence firms up; *90 removed from this list
+2026-12-22, see the correction above*). The owner approves the
+list. A migration deletes exactly those rows and their observations, with the automatic before-change backup (U10),
+on Machine 2's database only. The local fallback copy in `data/` is not touched. CONTRIBUTING's rule becomes: *never
+deleted, except rows the owner has approved as recorded in error, through a migration with a before-change backup*
+⭐ *recommended*
+
+B) **Only the certain ones**: 2417, 2418, 259 (seen to be wrong), leaving 2299 *(90 was listed here too; corrected 2026-12-22)*
+
+X) Other (please describe after [Answer]: tag below)
+
+[Answer]: **A** (owner, 2026-12-22, question prompt): an approved list, removed by one migration with the before-change backup, on Machine 2's database only; `data/` here untouched; CONTRIBUTING's rule gains the written exception.
+
+## Question 43 — What happens to an entry the rule rejects?
+
+The `recently-played` window holds the last 50 plays, so an entry not kept is gone for good.
+
+A) **Count and log it, keep nothing**: the catch-up's log line gains *N rejected (watched / continuation /
+duplicate)*. Simple, and in line with the owner's preference for no records that do not fit the model
+⭐ *recommended*
+
+B) **Keep it apart**: rejected entries go to a separate table (never a play, never in counts or exports), so a better
+rule could re-judge them later. The project's *store observations, derive judgements* pattern, at the cost of one more
+table
+
+X) Other (please describe after [Answer]: tag below)
+
+[Answer]: **A** (owner, 2026-12-22, question prompt): count and log, keep nothing.

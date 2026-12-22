@@ -382,3 +382,21 @@ B) **After U11 closes**, as U12 (same renumbering); Machine 2 stays at 3 s until
 X) Other (please describe after [Answer]: tag below)
 
 [Answer]: **A** (owner, 2026-12-16, question prompt). **U12 — Spotify Request Budget** is built next (Requirements Questions 38–40, FR-83…85); Team Operations **U12 → U13**. ~~Machine 2 has polled at 5 s since 2026-10-30, not 3 s.~~ ⚠️ *Corrected 2026-12-18*: **wrong, written without checking**. The 5 s change (`157b07c`) was never pushed or released; `1.0.0-beta.10` sets `POLL_INTERVAL_MS: 3000` in its server compose template and defaults to `3000` in code, so Machine 2 polls at 3 s unless its compose file was edited by hand. **Re-corrected 2026-12-18**: Machine 2's own compose file (`U:/companion-server/compose.yaml`, read over the share) says `POLL_INTERVAL_MS: 5000`, last modified 2026-10-30 20:54: the owner set it by hand. So Machine 2 is configured for **5 s**; whether its running container was recreated after that edit is not visible from the share.
+
+## Question 10 — Where the play-history accuracy work goes (added 2026-12-22)
+
+Requirements Questions 41–43 (issue #41: the catch-up records duplicate and phantom plays; removing the rows recorded
+in error). It touches the catch-up (`src/history/RecentlyPlayedBackfill.ts`), the history's record of when the app
+was observing (`observation_gap`, U12), a migration that deletes approved rows, and CONTRIBUTING's data rule. U11 and
+U12 are closed; U13 is deferred to the backlog.
+
+A) **New unit U14 — Play History Accuracy**, through Inception: requirements ratified, then Functional Design and the
+later stages with the owner's approval at each gate ⭐ *recommended*
+
+B) **A fix**: branch, code, tests, pull request, with the rule settled in conversation
+
+X) Other (please describe after [Answer]: tag below)
+
+[Answer]: **A** (owner, 2026-12-22, question prompt: *"New unit via Inception"*). **U14 — Play History Accuracy**,
+numbered after U13 although built first: U13 is deferred, and renumbering it again would add a fifth mapping to the
+records. Scope: issue #41 and the removal of the rows recorded in error. Issue #42 is a fix outside it.

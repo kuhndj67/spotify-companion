@@ -2,18 +2,15 @@
 
 **The single entry point for U14.** Read this, then the current stage's document.
 
-## ▶ Current state (2026-12-22) — Code Generation done; Build & Test waits for the owner
+## ▶ Current state (2026-12-22) — Build & Test passed; waiting for the owner's merges and release
 
-Designs approved (assumed, standing approval). Code: [`code/code-summary.md`](code/code-summary.md); plan, deviations,
-positive controls and the replay in [`../plans/u14-code-generation-plan.md`](../plans/u14-code-generation-plan.md).
-`npm run verify` green; replay on the 15:25Z backup copy: *removed 4 of 4*, exactly 259, 2299, 2417, 2418.
+Rehearsal on `:3011` with the owner's 21:20Z backup passed:
+[`../build-and-test/u14-build-and-test-summary.md`](../build-and-test/u14-build-and-test-summary.md). Code:
+[`code/code-summary.md`](code/code-summary.md). **PR #48** (base `u14-inception`).
 
-**Next (the owner)**: a fresh Settings → Create backup on Machine 2, then the `:3011` rehearsal (IN-U14-4):
-`npm run verify:up -- --candidate`, restore the archive there, check the startup log and counts, stop and start,
-`npm run verify:down`. Then the release (`1.0.0-beta.12`, with #42) and the deploy: the owner's.
-
-Branch `u14-play-history-accuracy` (local, not pushed), stacked on `u14-inception` (PR #47), on `fix-isrc-recovery`
-(PR #46).
+**Next (the owner)**: merge #45 → #46 → #47 → #48 (retarget each to `main` after the one below merges); then
+`npm run release -- --apply --no-deploy` for `1.0.0-beta.12` (with #42), the tag push, the GitHub Release, and the
+deploy to Machine 2. After the deploy: check the log (*removed 4 of 4*; `[backfill]` verdict counts), per the summary §3.
 
 ## Earlier
 

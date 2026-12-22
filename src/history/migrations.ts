@@ -729,6 +729,21 @@ export const MIGRATIONS: readonly Migration[] = [
       `);
     },
   },
+  {
+    version: 10,
+    description: 'issue #42: play.isrc_lookup (what Spotify answered when asked for a missing ISRC)',
+    up(db) {
+      db.exec(`
+        -- Issue #42 (BR-8.1, BR-8.2). Set only on a play still lacking an ISRC after the label sweep asked
+        -- GET /tracks/{id}: 'no-isrc' = 200 without external_ids.isrc; 'not-found' = 404 (or 204). It is the
+        -- terminator of the ISRC work set, so a track Spotify cannot give an ISRC for is asked once, not every sweep.
+        -- An observation, not a verdict: clearing it puts the play back in the work set. A transport failure or a
+        -- refusal never sets it (a transient failure must never become permanent).
+        -- Additive only (BR-37.4): a nullable column; schema-9 code reads and writes plays as before.
+        ALTER TABLE play ADD COLUMN isrc_lookup TEXT CHECK (isrc_lookup IN ('no-isrc', 'not-found'));
+      `);
+    },
+  },
 ];
 
 /**

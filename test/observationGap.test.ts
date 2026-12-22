@@ -208,8 +208,8 @@ describe('migration 9', () => {
     const db = new DatabaseSync(':memory:');
     migrate(db, upTo(8));
     const before = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as { name: string }[]).map((r) => r.name);
-    assert.deepEqual(pendingVersions(db), [9]);
-    assert.deepEqual(migrate(db).applied, ['9: U12 Spotify request budget: observation_gap (when the app was not watching)']);
+    assert.deepEqual(pendingVersions(db, upTo(9)), [9]);
+    assert.deepEqual(migrate(db, upTo(9)).applied, ['9: U12 Spotify request budget: observation_gap (when the app was not watching)']);
     assert.equal(currentVersion(db), 9);
     const after = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as { name: string }[]).map((r) => r.name);
     assert.deepEqual(after.filter((n) => !before.includes(n)), ['observation_gap']);
@@ -217,7 +217,7 @@ describe('migration 9', () => {
 
   it('additive: v8 code against a v9 database applies nothing and still reads its plays (rollback, as measured)', () => {
     const db = new DatabaseSync(':memory:');
-    migrate(db);
+    migrate(db, upTo(9));
     assert.deepEqual(migrate(db, upTo(8)), { from: 9, to: 9, applied: [] });
     assert.ok(db.prepare('SELECT COUNT(*) AS n FROM play').get());
   });

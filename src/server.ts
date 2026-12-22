@@ -1748,10 +1748,13 @@ function startRecording(): void {
     void labelBackfill
       .runOnce()
       .then((report) => {
-        if (report.labelsResolved > 0 || report.refreshed > 0 || report.genresFilled > 0 || report.errors > 0) {
+        const isrcs = report.isrcsCopied + report.isrcsRecovered + report.isrcsUnavailable;
+        if (isrcs > 0 || report.labelsResolved > 0 || report.refreshed > 0 || report.genresFilled > 0 || report.errors > 0) {
           console.log(
             `[labels] startup sweep: ${report.labelsResolved} resolved, ` +
               `${report.refreshed} refreshed, ${report.genresFilled} genres, ` +
+              // Issue #42: ISRCs copied (plays, no request), recovered and unavailable (tracks, one request each).
+              `ISRC ${report.isrcsCopied} copied / ${report.isrcsRecovered} recovered / ${report.isrcsUnavailable} unavailable, ` +
               `${report.errors} error(s)`,
           );
         }

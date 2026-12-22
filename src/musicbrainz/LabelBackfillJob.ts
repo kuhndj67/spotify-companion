@@ -36,7 +36,12 @@ export interface LabelBackfillOptions {
 }
 
 export interface BackfillReport {
+  /** Plays given an ISRC from another play of the same track, with no request (issue #42). */
+  isrcsCopied: number;
+  /** Tracks whose ISRC Spotify returned, now stored on their plays (BR-8.1). */
   isrcsRecovered: number;
+  /** Tracks Spotify answered without an ISRC, marked so they are not asked again (issue #42). */
+  isrcsUnavailable: number;
   labelsResolved: number;
   artistsResolved: number;
   refreshed: number;
@@ -77,7 +82,9 @@ export class LabelBackfillJob {
   async runOnce(): Promise<BackfillReport> {
     if (this.#running) {
       return {
+        isrcsCopied: 0,
         isrcsRecovered: 0,
+        isrcsUnavailable: 0,
         labelsResolved: 0,
         artistsResolved: 0,
         refreshed: 0,
@@ -88,7 +95,9 @@ export class LabelBackfillJob {
     this.#running = true;
 
     const report: BackfillReport = {
+      isrcsCopied: 0,
       isrcsRecovered: 0,
+      isrcsUnavailable: 0,
       labelsResolved: 0,
       artistsResolved: 0,
       refreshed: 0,
@@ -113,10 +122,19 @@ export class LabelBackfillJob {
    *
    * 47 of the 71 recorded plays came from `recently-played`, which returns no `external_ids`.
    * They do carry `track_id`, so the ISRC is recoverable at one `GET /tracks/{id}` each — a
-   * **one-off** cost, not a per-play one, and it uses Spotify's client and NFR-17's existing
+   * **one-off** cost, not a per-play one (BR-8.2), and it uses Spotify's client and NFR-17's existing
    * 429/401 handling rather than the MusicBrainz queue.
+   *
+   * ⚠️ Issue #42: until 2026-12-22 the answer was **counted and thrown away**, so the same plays came back every sweep
+   * and cost the same requests again, and their labels were never resolved (BR-8.3 scans plays *with* an ISRC). Now:
+   * (1) copy from another play of the same track, no request; (2) ask Spotify once per track and **store** the ISRC;
+   * (3) a 200 without one, or a 404, is recorded (`isrc_lookup`) so the track is not asked again. A failure or a
+   * refusal records nothing: the next sweep tries again.
    */
   async #recoverIsrcs(report: BackfillReport): Promise<void> {
+    // No request, so it runs whether or not a Spotify client is configured, and while the connection is paused.
+    report.isrcsCopied += this.#repository.copyIsrcsFromSameTrack();
+
     if (this.#api === null) return;
 
     const plays = this.#repository.listPlaysNeedingIsrc(this.#batchSize);
@@ -130,7 +148,15 @@ export class LabelBackfillJob {
     for (const [trackId] of byTrack) {
       try {
         const track = await this.#api.get<{ external_ids?: { isrc?: string } }>(`/tracks/${trackId}`, 'label-isrc');
-        if (track?.external_ids?.isrc) report.isrcsRecovered += 1;
+        const isrc = track?.external_ids?.isrc;
+        if (typeof isrc === 'string' && isrc.trim() !== '') {
+          this.#repository.recordRecoveredIsrc(trackId, isrc.trim());
+          report.isrcsRecovered += 1;
+        } else {
+          // `get` answers null for 404 and 204: Spotify has no such track. An object without an ISRC: it has none.
+          this.#repository.markIsrcUnavailable(trackId, track === null ? 'not-found' : 'no-isrc');
+          report.isrcsUnavailable += 1;
+        }
       } catch (error) {
         // U12 (BR-100.4, 100.5): the gate is closed. Not an error, and every further lookup would be denied too, so the
         // Spotify part of the sweep stops here; the MusicBrainz part (no gate) carries on.

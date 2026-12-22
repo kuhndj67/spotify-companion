@@ -1477,3 +1477,24 @@ anonymous manifest HTTP 200).
   `unit-of-work.md`, `execution-plan.md` and `aidlc-state.md`. NFR-35…39 unchanged (still U13's).
 - Consequence, noted: the W-items' move to GitHub Issues (NFR-35) is part of U13, so the backlog stays split between
   `requirements.md` §5.1 and the issues until then.
+
+## 2026-12-22 — Issue #42 fixed on `fix-isrc-recovery` (a fix: BR-8.1 already specified it)
+
+- **Owner**: *"lets address #41 and #42... the goal is to keep our play history as accurate as possible"*; for #42,
+  *"Fix now, small schema mark"* (a question prompt; recommended option).
+- **Measured first** (Machine 2's backup of 2026-12-22T15:25Z, read-only copy): **82 backfilled plays (72 tracks) had
+  no ISRC and therefore no label verdict** (BR-8.3 scans plays *with* one); all from August 2026, since when the
+  catch-up stores the ISRC itself. 52 of the 72 tracks already had an ISRC on another play; 0 of 1,528 tracks carry
+  two different ISRCs. The work-set query always returned the same 25 newest plays, so the other 57 were never tried.
+- **Probed live** (this PC, one token refresh, no new refresh token returned, nothing written): `GET /v1/tracks/{id}`
+  for the 20 tracks with no ISRC anywhere returned `200` with `external_ids.isrc` for **all 20**. Positive control: a
+  live play's track returned exactly its stored ISRC.
+- **Fix**: migration 10 adds `play.isrc_lookup` (`no-isrc` | `not-found`, what Spotify answered; the work set's
+  terminator, never set on a failure or refusal). The sweep copies an ISRC from another play of the same track (no
+  request, only where exactly one is known), then asks Spotify once per remaining track and **stores** the answer. The
+  startup log line reports the ISRC counts. Tests: 14 new; five deliberate breakages each caught (drop the store,
+  drop the terminator, copy despite an ambiguity, mark on a failure, overwrite an ISRC). `npm run verify` green.
+- **Replayed on a copy of Machine 2's history** (no Spotify client): migration 9 → 10 applied; **59 plays filled by
+  the copy**; 23 plays (20 tracks) left for Spotify, which the probe says all answer; the label work set grows to
+  62 plays, resolved over the following sweeps (25 per sweep through MusicBrainz).
+- Takes effect only with a release and a deploy (the owner's). Not pushed.

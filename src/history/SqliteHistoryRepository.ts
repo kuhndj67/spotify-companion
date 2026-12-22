@@ -25,6 +25,7 @@ import type { HistoryRepository } from './HistoryRepository.js';
 import { currentVersion, migrate, pendingVersions, type MigrationReport } from './migrations.js';
 import type {
   ArtistSnapshot,
+  IsrcLookupAnswer,
   LabelCoverage,
   LabelRepository,
   LabelSnapshot,
@@ -1182,11 +1183,39 @@ export class SqliteHistoryRepository implements HistoryRepository, LabelReposito
         `SELECT id, track_id, isrc, artist_id, album_name, release_date
          FROM play
          WHERE isrc IS NULL
+           AND isrc_lookup IS NULL
          ORDER BY started_at DESC
          LIMIT ?`,
       )
       .all(limit) as Record<string, string | number | null>[];
     return rows.map(toPlayNeedingLabels);
+  }
+
+  copyIsrcsFromSameTrack(): number {
+    const result = this.#db
+      .prepare(
+        `UPDATE play
+            SET isrc = (SELECT MIN(b.isrc) FROM play b WHERE b.track_id = play.track_id AND b.isrc IS NOT NULL),
+                isrc_lookup = NULL
+          WHERE isrc IS NULL
+            AND (SELECT COUNT(DISTINCT b.isrc) FROM play b WHERE b.track_id = play.track_id AND b.isrc IS NOT NULL) = 1`,
+      )
+      .run();
+    return Number(result.changes);
+  }
+
+  recordRecoveredIsrc(trackId: string, isrc: string): number {
+    const result = this.#db
+      .prepare('UPDATE play SET isrc = ?, isrc_lookup = NULL WHERE track_id = ? AND isrc IS NULL')
+      .run(isrc, trackId);
+    return Number(result.changes);
+  }
+
+  markIsrcUnavailable(trackId: string, answer: IsrcLookupAnswer): number {
+    const result = this.#db
+      .prepare('UPDATE play SET isrc_lookup = ? WHERE track_id = ? AND isrc IS NULL')
+      .run(answer, trackId);
+    return Number(result.changes);
   }
 
   /**

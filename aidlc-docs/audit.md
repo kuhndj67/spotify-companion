@@ -1560,3 +1560,15 @@ anonymous manifest HTTP 200).
 - **Corrected in place**, the first text noted beside each: the evidence table and Questions 41–42
   (`requirement-verification-questions.md`), FR-86's acceptance (*keeps 90* added; 259's reason) and §3.12's summary.
   FR-86's rule and the owner's answers are unchanged; the correction is surfaced to the owner in the FD plan.
+
+## 2026-12-22 — U14 Functional Design plan written (Q1–Q7)
+
+- `construction/plans/u14-functional-design-plan.md` and the unit's `HANDOFF.md`. Measured for it (Machine 2's backup,
+  read-only copy): the four removal candidates have no `decision_log` or `skip_attempt` rows; the 8 repeats arrive
+  52 min to 14.8 h after the previous live play of their track closed; 2299 arrives 152 s after. Read: nothing records
+  time the app was not running; the gap recorder starts before the startup catch-up.
+- ⚠️ **Found**: a migration runs on every deployment of the public image, where play ids name other people's plays; the
+  removal must match full identity (track id, start, end, provenance), never id alone. Written into Q6.
+- Questions: offline listening (Q1), the continuation window (Q2), the deciding instant (Q3), the sign of life (Q4),
+  entries from before tracking (Q5), the removal list (Q6), a user story (Q7). Recommended: A throughout, with Q1's A
+  only if the owner does not listen offline.

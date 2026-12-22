@@ -74,7 +74,9 @@ matches decides. The judgement reads only what the database holds: it makes **no
   not written in it. The digests are computed from Machine 2's rows, read-only, during Code Generation. ⚠️ A
   privacy-posture choice, surfaced to the owner with this design.
 - **115.3** A digest that matches no row is skipped; the migration never fails for it. The number removed is logged at
-  startup: `[history] removed N of 4 plays recorded in error (U14)`. On any database but Machine 2's, N is 0.
+  startup, on the line that already lists each applied migration: `migrated 11: U14: … (removed N of 4 plays recorded
+  in error)`. On any database but Machine 2's, N is 0. *(Code Generation, 2026-12-22: the line was
+  `[history] removed N of 4 …`; carried on the existing migration line instead, so a migration never prints.)*
 - **115.4** Observations go with a play (`ON DELETE CASCADE`); these four have none. A play referenced by
   `decision_log` is skipped, not forced (measured: none of the four is referenced).
 - **115.5** It runs behind U10's automatic before-change backup, like every migration.
@@ -94,4 +96,7 @@ matches decides. The judgement reads only what the database holds: it makes **no
   complete the live play (the classifier is not touched).
 - **117.2** U12's gap recording, its 15 s bound and its causes are unchanged; U14 only adds `not-running`.
 - **117.3** No request is added, to Spotify or MusicBrainz.
-- **117.4** No screen changes. The export does not include gaps today and still does not.
+- **117.4** No screen changes. *(Corrected at Code Generation, 2026-12-22: this said the export does not include
+  gaps. It does, since U12 (BR-108.5): every gap overlapping the range, as CSV comment lines and the JSON
+  `coverage.observationGaps`.)* The export's format is unchanged; `not-running` gaps appear in it as one more cause,
+  which is what the export's reader needs: time the app was not running is time it did not see.

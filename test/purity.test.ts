@@ -148,6 +148,11 @@ const PURE_MODULES = [
   // ⚠️ DECIDES whether a request may reach Spotify (P-102, P-105). A Date.now() here would make the end of a wait
   // depend on when the gate was asked rather than on the clock it was handed, and PBT-104 would test another clock.
   'spotify/connection.ts',
+  // ─── U14 ─────────────────────────────────────────────────────────────────────────────────────
+  // DECIDES whether a recently-played entry becomes a play (BR-114). A clock or a query here would make the verdict
+  // depend on when the catch-up ran rather than on the facts it was handed, and the acceptance replay would test
+  // another judgement. (`playIdentity.ts` is deterministic but imports node:crypto, so it is not listed.)
+  'history/catchUpJudgement.ts',
 ];
 
 /**

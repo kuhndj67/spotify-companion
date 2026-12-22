@@ -23,6 +23,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { RecentlyPlayedBackfill } from '../src/history/RecentlyPlayedBackfill.js';
+import { RunningRecord } from '../src/history/RunningRecord.js';
 import { SqliteHistoryRepository } from '../src/history/SqliteHistoryRepository.js';
 import { DEFAULT_TOLERANCES, CLASSIFIER_VERSION, summarise } from '../src/history/outcomeClassifier.js';
 import type { SpotifyWebApiClient } from '../src/spotify/webApiClient.js';
@@ -319,5 +320,54 @@ describe('explicit and album_type are captured from recently-played', () => {
     const [row] = repo.listPlays({ limit: 10 });
     assert.equal(row!.explicit, null);
     assert.equal(row!.albumType, null);
+  });
+});
+
+describe('U14 (FR-86, BR-114): an entry becomes a play only if the app could not have seen it', () => {
+  const ENTRY = '2026-08-25T12:00:00.000Z';
+  const ms = (iso: string) => Date.parse(iso);
+  const quiet = { schedule: () => () => {}, log: () => {} };
+
+  it('watched: the app was running and not in a gap at played_at → counted, no row', async () => {
+    const repo = new SqliteHistoryRepository(':memory:');
+    new RunningRecord(repo, quiet).start(ms('2026-08-25T08:00:00.000Z'));
+    const report = await new RecentlyPlayedBackfill(fakeApi([item(ENTRY)]), repo).run();
+    assert.deepEqual({ inserted: report.inserted, watched: report.watched, duplicates: report.duplicates }, { inserted: 0, watched: 1, duplicates: 0 });
+    assert.equal(repo.coverage().totalPlays, 0);
+    repo.close();
+  });
+
+  it('not running: inside a not-running gap → inserted exactly as before U14', async () => {
+    const repo = new SqliteHistoryRepository(':memory:');
+    const first = new RunningRecord(repo, quiet);
+    first.start(ms('2026-08-25T08:00:00.000Z'));
+    first.stop(ms('2026-08-25T11:00:00.000Z'));
+    new RunningRecord(repo, quiet).start(ms('2026-08-25T13:00:00.000Z'));
+    const report = await new RecentlyPlayedBackfill(fakeApi([item(ENTRY)]), repo).run();
+    assert.equal(report.inserted, 1);
+    const [play] = [...repo.listPlays()];
+    assert.equal(play!.provenance, 'backfilled');
+    assert.equal(play!.outcome, 'unknown');
+    repo.close();
+  });
+
+  it('continuation: the remainder of a live play paused with time left → counted, no row, the live play untouched', async () => {
+    const repo = new SqliteHistoryRepository(':memory:');
+    const paused = livePlay();
+    // Paused at 146 s of 180 s (34 s left), the play closed at 10:03:00; the entry arrives 152 s later.
+    repo.recordPlay({ ...paused, closeReason: 'pause-idle', outcome: 'unknown', evidence: { ...paused.evidence, maxProgressMs: 146_000 } }, []);
+    const report = await new RecentlyPlayedBackfill(fakeApi([item('2026-08-25T10:05:32.000Z')]), repo).run();
+    assert.deepEqual({ inserted: report.inserted, continuations: report.continuations }, { inserted: 0, continuations: 1 });
+    const plays = [...repo.listPlays()];
+    assert.equal(plays.length, 1);
+    assert.equal(plays[0]!.outcome, 'unknown', 'BR-117.1: a continuation never completes the live play');
+    repo.close();
+  });
+
+  it('before tracking began (no running record): every entry is judged as before U14', async () => {
+    const repo = new SqliteHistoryRepository(':memory:');
+    const report = await new RecentlyPlayedBackfill(fakeApi([item(ENTRY)]), repo).run();
+    assert.equal(report.inserted, 1);
+    repo.close();
   });
 });

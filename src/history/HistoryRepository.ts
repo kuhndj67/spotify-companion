@@ -23,6 +23,7 @@ import type {
   TrackPlayStats,
   ObservationGapRecord,
 } from './types.js';
+import type { CatchUpFacts } from './catchUpJudgement.js';
 
 export interface HistoryRepository {
   /**
@@ -59,16 +60,17 @@ export interface HistoryRepository {
   ): void;
 
   /**
-   * Deduplication for backfill (BR-5.4): has this track already been recorded ending here?
+   * U14 (LC-112, BR-114): what the database holds that bears on one `recently-played` entry: every play of the track
+   * (with its END, close reason and evidence), the observation gaps covering `playedAt`, and `tracking_since`.
+   * `catchUpJudgement.judgeEntry` decides from these; this only reads.
    *
-   * ⚠️ **Keyed on the END of the play, and that is the whole point.** `recently-played` gives one
-   * timestamp per item, `played_at`, and it is the moment the track **finished** — measured
-   * against 41 plays this app had itself observed start and end, it matched the end with a median
-   * error of 3.0 s. Matching it against a stored *start* compares two instants a whole track
-   * apart, so every already-recorded play looked new and was inserted again. The end timestamp is
-   * the one value Spotify reports exactly; dedup uses it rather than one derived from it.
+   * ⚠️ **Plays are compared by their END, and that is the whole point** (was `hasPlayNearEnd`, BR-5.4).
+   * `recently-played` gives one timestamp per item, `played_at`, and it is the moment the track **finished**:
+   * measured against 41 plays this app had itself observed start and end, it matched the end with a median error of
+   * 3.0 s. Matching it against a stored *start* compares two instants a whole track apart, so every already-recorded
+   * play looked new and was inserted again.
    */
-  hasPlayNearEnd(trackId: string, endedAt: string, toleranceMs: number): boolean;
+  catchUpFacts(trackId: string, playedAt: string): CatchUpFacts;
 
 
   /**

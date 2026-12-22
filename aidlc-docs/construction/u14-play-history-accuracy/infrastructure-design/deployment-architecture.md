@@ -23,6 +23,6 @@ the catch-up.
 
 ## What the owner sees
 
-Nothing new on screen. In the log: *removed 4 of 4 plays recorded in error (U14)* once; `[labels] startup sweep: …
+Nothing new on screen. In the log, once: `migrated 11: U14: … (removed 4 of 4 plays recorded in error)`; `[labels] startup sweep: …
 ISRC N copied / M recovered / 0 unavailable` on the first sweep; `[backfill] …: N inserted, D already known,
 C continuation(s), W watched` on each catch-up.

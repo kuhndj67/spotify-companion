@@ -1601,3 +1601,15 @@ anonymous manifest HTTP 200).
   Checked for the rollback (IN-U14-3): `observation_gap.causes` has no CHECK and older code reads it as text without
   validation, so `not-running` rows are harmless to `1.0.0-beta.11`.
 - Next: Code Generation. The owner is asked for nothing until the rehearsal is ready to test.
+
+## 2026-12-22 — U14 Code Generation done (approval assumed); waiting for the owner's rehearsal
+
+- `construction/plans/u14-code-generation-plan.md`, `construction/u14-play-history-accuracy/code/code-summary.md`.
+  `npm run verify` 2,216 pass, 0 fail; 15 of 15 deliberate breakages caught.
+- **Digests** computed read-only from the owner's 2026-12-22T15:25Z backup (`history.db` SHA-256 8af33101…): all
+  2,378 identities distinct; none of the four referenced. **Replay** on a copy (deleted after): schema 9 → 11,
+  *removed 4 of 4*, plays 2,378 → 2,374, the ids gone exactly 259, 2299, 2417, 2418.
+- ⚠️ **Corrected in the FD**: BR-117.4 said the export does not include gaps; it does since U12 (BR-108.5), so
+  `not-running` rows appear in it as one more cause. BR-115.3's log line now rides on the existing *migrated 11* line.
+- **Checked for IN-U14-3** (rollback): `observation_gap.causes` has no CHECK, and `1.0.0-beta.11` reads it as text.
+- Next, the owner's: a fresh backup of Machine 2 for the `:3011` rehearsal (IN-U14-4).

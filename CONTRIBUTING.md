@@ -136,8 +136,12 @@ Each of these is short. The full story is in `aidlc-docs/audit.md` under the dat
   app was not running). Provenance decides, in `bucketOf`. `not-observed` is counted everywhere and drawn nowhere,
   on purpose (2026-09-06).
 - **Play rows are never deleted or relabelled to tidy a display.** `recently-played` is a 50-play window. Lose a row
-  and it never comes back.
+  and it never comes back. The one exception: rows the owner has approved, one by one, as recorded in error, removed
+  by a migration that matches each row's full identity (never its id) behind the automatic before-change backup. U14
+  removed four (2026-12-22, migration 11).
 - **`played_at` from `recently-played` is when the track FINISHED.** Deduplication is keyed on the end (2026-09-06).
+  Since U14 the catch-up inserts an entry only when the app was not observing at that instant (not running, or in an
+  `observation_gap`); `src/history/catchUpJudgement.ts`.
 - **The artist credit is a joined string on the live path**, and `artist_id` is the primary artist only, so
   per-artist counts undercount guests (~24% for one artist). Group aliases like `Inpatient` are real artists (backlog
   W-4).

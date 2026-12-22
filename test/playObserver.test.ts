@@ -172,7 +172,7 @@ describe('degraded operation (BR-3.8, BR-3.9)', () => {
       listPlays: function* () {},
       getTrail: () => [],
       updateOutcome: () => {},
-      hasPlayNearEnd: () => false,
+      catchUpFacts: () => ({ plays: [], gaps: [], trackingSince: null }),
       historyCountsBefore: () => {
         throw new Error('unused');
       },

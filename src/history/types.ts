@@ -332,7 +332,8 @@ export interface ObservationGapRecord {
   readonly endedAt: string | null;
   /** The end is the next start, after a stop that never closed it: when the app stopped is not known. */
   readonly endInferred: boolean;
-  readonly causes: readonly ('errors' | 'paused' | 'spotify-wait' | 'unreadable-state')[];
+  /** U14 adds `not-running`: the app was not running (BR-113). */
+  readonly causes: readonly ('errors' | 'paused' | 'spotify-wait' | 'unreadable-state' | 'not-running')[];
   readonly spotifyReason: string | null;
   readonly spotifyUntil: string | null;
 }

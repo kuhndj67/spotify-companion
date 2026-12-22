@@ -56,6 +56,8 @@ const SOURCES = [
   'aidlc-docs/construction/u11-off-machine-deployment/nfr-design/logical-components.md',
   // U12 — PBT-101…PBT-110 (2026-12-17).
   'aidlc-docs/construction/u12-spotify-request-budget/nfr-design/logical-components.md',
+  // U14 — PBT-111…PBT-116 (2026-12-22).
+  'aidlc-docs/construction/u14-play-history-accuracy/nfr-design/logical-components.md',
 ];
 
 /** Obligations whose home is a document, not a test — each needs a reason. */

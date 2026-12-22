@@ -10,6 +10,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { SqliteHistoryRepository } from '../src/history/SqliteHistoryRepository.js';
+import { judgeEntry } from '../src/history/catchUpJudgement.js';
 import { MIGRATIONS } from '../src/history/migrations.js';
 
 /** The newest schema this codebase knows about. */
@@ -185,20 +186,17 @@ describe('updateOutcome — FR-20', () => {
   });
 });
 
-describe('hasPlayNearEnd — backfill deduplication', () => {
+describe('catchUpFacts + judgeEntry — backfill deduplication (was hasPlayNearEnd)', () => {
+  const near = (repo: SqliteHistoryRepository, playedAt: string) =>
+    judgeEntry(playedAt, repo.catchUpFacts('abcdefghijklmnopqrstuv', playedAt)) === 'duplicate';
+
   it('matches within the tolerance window and not outside it', () => {
     const repo = makeRepo();
     // samplePlay ends at 10:03:00.
     repo.recordPlay(samplePlay({ startedAt: '2026-08-25T10:00:00.000Z' }), []);
 
-    assert.equal(
-      repo.hasPlayNearEnd('abcdefghijklmnopqrstuv', '2026-08-25T10:03:30.000Z', 60_000),
-      true,
-    );
-    assert.equal(
-      repo.hasPlayNearEnd('abcdefghijklmnopqrstuv', '2026-08-25T11:00:00.000Z', 60_000),
-      false,
-    );
+    assert.equal(near(repo, '2026-08-25T10:03:30.000Z'), true);
+    assert.equal(near(repo, '2026-08-25T11:00:00.000Z'), false);
     repo.close();
   });
 
@@ -209,16 +207,9 @@ describe('hasPlayNearEnd — backfill deduplication', () => {
     const repo = makeRepo();
     repo.recordPlay(samplePlay({ startedAt: '2026-08-25T10:00:00.000Z' }), []);
 
-    assert.equal(
-      repo.hasPlayNearEnd('abcdefghijklmnopqrstuv', '2026-08-25T10:03:00.000Z', 60_000),
-      true,
-      'a play already recorded live must be recognised from its end timestamp',
-    );
+    assert.equal(near(repo, '2026-08-25T10:03:00.000Z'), true, 'a play already recorded live must be recognised from its end timestamp');
     // And the start must NOT match, or the tolerance is simply swallowing the whole track.
-    assert.equal(
-      repo.hasPlayNearEnd('abcdefghijklmnopqrstuv', '2026-08-25T10:00:00.000Z', 60_000),
-      false,
-    );
+    assert.equal(near(repo, '2026-08-25T10:00:00.000Z'), false);
     repo.close();
   });
 });

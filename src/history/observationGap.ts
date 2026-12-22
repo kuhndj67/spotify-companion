@@ -12,7 +12,12 @@
 import type { Snapshot } from '../nowPlayingService.js';
 import { OBSERVATION_LOST_AFTER_MS } from './PlayObserver.js';
 
-export type GapCause = 'errors' | 'paused' | 'spotify-wait' | 'unreadable-state';
+/**
+ * Why the app was not observing. U14 (BR-113.6) adds `not-running`: the app was not running at all. It is written only
+ * by `RunningRecord`, as a closed row at the next start, never by the step function below and never combined with
+ * another cause.
+ */
+export type GapCause = 'errors' | 'paused' | 'spotify-wait' | 'unreadable-state' | 'not-running';
 
 /** What one tick says, for the gap record. "Nothing playing" is an observation and ends a gap. */
 export type GapTick =

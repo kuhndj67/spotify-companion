@@ -21,10 +21,13 @@
 
 import type { DatabaseSync } from 'node:sqlite';
 
+import { playIdentityDigest } from './playIdentity.js';
+
 export interface Migration {
   version: number;
   description: string;
-  up(db: DatabaseSync): void;
+  /** May return a short note on what it did (U14: how many rows it removed); it is appended to the applied line. */
+  up(db: DatabaseSync): void | string;
 }
 
 export interface MigrationReport {
@@ -744,7 +747,59 @@ export const MIGRATIONS: readonly Migration[] = [
       `);
     },
   },
+  {
+    version: 11,
+    description: 'U14: remove the plays the owner approved as recorded in error (matched by identity digest)',
+    up(db) {
+      // U14 (FR-87, BR-115). The one exception to "play rows are never deleted" (CONTRIBUTING.md *Data*): four rows
+      // the owner approved one by one, 2026-12-22, as catch-up entries that were not listens. Behind U10's automatic
+      // before-change backup, like every migration. On any database but the owner's, nothing matches.
+      const removed = removePlaysByIdentity(db, PLAYS_RECORDED_IN_ERROR);
+      return `removed ${removed} of ${PLAYS_RECORDED_IN_ERROR.size} plays recorded in error`;
+    },
+  },
 ];
+
+/**
+ * U14 (BR-115.1–115.2): SHA-256 of `track_id|started_at|ended_at|provenance` of the four plays the owner approved as
+ * recorded in error. ⚠️ Digests, never ids: the image is public and its migrations run on every user's database,
+ * where these ids are other people's plays. And digests, not values: the repository is public, and the identities
+ * say what the owner played and when. Computed read-only from the owner's database, 2026-12-22; each matched exactly
+ * one row there (all identities distinct).
+ */
+const PLAYS_RECORDED_IN_ERROR: ReadonlySet<string> = new Set([
+  '6c4587772c9f006cae1ccfc514aadaddc52d4fbb69a71c538d8ff7285b868947',
+  'ca1749686301ffba51eab1129591dcfd68a80c83ec4e74c287836ee38ae81ec6',
+  'ff923b5ee980f4bab5e426bb22a7555b324ff6428dff292ea40d08ae3fdaa21c',
+  'ccae714251697101997374a0ff34492d747cac45c88d9ac7d6199184b3e3db6d',
+]);
+
+/**
+ * U14 (BR-115.3–115.4): delete every BACKFILLED play whose identity digest is in `digests`; return how many. A digest
+ * matching nothing is skipped, never an error. A play a decision or a skip attempt refers to is skipped, not forced:
+ * with foreign keys on, forcing it would fail the migration and leave the app without history. Observations go with
+ * a play. Exported for its tests (PBT-115); migration 11 is its only caller.
+ */
+export function removePlaysByIdentity(db: DatabaseSync, digests: ReadonlySet<string>): number {
+  const rows = db
+    .prepare("SELECT id, track_id, started_at, ended_at, provenance FROM play WHERE provenance = 'backfilled'")
+    .all() as { id: number; track_id: string; started_at: string; ended_at: string; provenance: string }[];
+  const referenced = db.prepare(
+    'SELECT EXISTS (SELECT 1 FROM decision_log WHERE play_id = ?) OR EXISTS (SELECT 1 FROM skip_attempt WHERE play_id = ?) AS r',
+  );
+  // Observations explicitly, not by the cascade alone: the cascade needs `PRAGMA foreign_keys = ON` on the connection.
+  const removeTrail = db.prepare('DELETE FROM observation WHERE play_id = ?');
+  const remove = db.prepare('DELETE FROM play WHERE id = ?');
+  let removed = 0;
+  for (const row of rows) {
+    const digest = playIdentityDigest({ trackId: row.track_id, startedAt: row.started_at, endedAt: row.ended_at, provenance: row.provenance });
+    if (!digests.has(digest)) continue;
+    if ((referenced.get(row.id, row.id) as { r: number }).r === 1) continue;
+    removeTrail.run(row.id);
+    removed += Number(remove.run(row.id).changes);
+  }
+  return removed;
+}
 
 /**
  * `idx_play_isrc` is created here, before U2 exists, deliberately. The label backfill scans for
@@ -787,13 +842,13 @@ export function migrate(
 
     db.exec('BEGIN');
     try {
-      migration.up(db);
+      const note = migration.up(db);
       db.prepare('INSERT INTO schema_version (version, applied_at) VALUES (?, ?)').run(
         migration.version,
         nowIso,
       );
       db.exec('COMMIT');
-      applied.push(`${migration.version}: ${migration.description}`);
+      applied.push(`${migration.version}: ${migration.description}${typeof note === 'string' ? ` (${note})` : ''}`);
     } catch (error) {
       db.exec('ROLLBACK');
       throw new Error(

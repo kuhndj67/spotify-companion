@@ -1537,3 +1537,9 @@ anonymous manifest HTTP 200).
   Machine 2 only, `data/` untouched, CONTRIBUTING's written exception). Q43 = **A** (rejected entries counted and
   logged, kept nowhere). FR-86 and FR-87 already read this way; they await ratification.
 - **Owner**: *"Push both, open PRs"* for `fix-isrc-recovery` and `u14-inception`.
+
+## 2026-12-22 — FR-86 and FR-87 ratified; U14 Functional Design started (owner)
+
+- **Owner**: *"ratify FR-86 and FR-87 and start Functional Design"*. FR-86 (the catch-up records only listens the app
+  missed) and FR-87 (plays recorded in error removed by an approved list) ratified as drafted (`requirements.md`
+  §3.12). U14 enters Functional Design: plan and questions first (`construction/plans/u14-functional-design-plan.md`).

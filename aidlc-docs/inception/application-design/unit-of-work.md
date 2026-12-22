@@ -402,7 +402,7 @@ the app did not see; it must not add what the app did see, or what Spotify stamp
 **Question 10 = A** after the owner set the goal *"keep our play history as accurate as possible"* (2026-12-22).
 
 **Requirements**: **FR-86** (the catch-up records only listens the app missed) · **FR-87** (plays recorded in error
-removed by an approved list), both drafted, not ratified (Requirements Questions 41–43).
+removed by an approved list), ✅ ratified 2026-12-22 (Requirements Questions 41–43, all A).
 
 **Depends on**: U1 (the catch-up), U10 (before-change backups), U12 (`observation_gap`). Numbered after U13, built
 before it (U13 is deferred). Issue #42 (ISRCs) is a fix outside this unit.

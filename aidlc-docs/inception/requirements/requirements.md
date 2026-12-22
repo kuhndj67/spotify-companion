@@ -534,12 +534,12 @@ catch-up records duplicate and phantom plays). Why: the owner's goal, *"keep our
 measured, at most 6 of 223 backfilled plays are wrong, in three shapes (requirement-verification-questions.md,
 *Play-history accuracy round*). Issue **#42** (ISRCs) was a fix, not in this unit.
 
-⚠️ **Drafted, not ratified.** The wording follows the recommended answers to Questions 41–43, which are open.
+⚠️ **Drafted, not ratified.** Questions 41–43 answered **A, A, A** (owner, 2026-12-22); the wording below follows those answers. Ratification is the owner's next step, before U14's Functional Design.
 
 | ID | Requirement | Priority | Status |
 |---|---|---|---|
-| FR-86 | **The catch-up records only listens the app missed.** A `recently-played` entry is inserted only if the app was **not observing** when the track ended (not running, paused, waiting out Spotify, or failing to poll). It is rejected when the app was observing, when the same track ended live within 60 s of it, or when it continues a live play of the same track that closed stopped or idle and fits what was left of it. The app records when it is not running (a start and an orderly stop), so *observing* is known for every moment. Rejected entries are counted by reason and logged, and kept nowhere (Q43 = A). Acceptance: replayed over the measured cases, it rejects 2417, 2418, 259 and 2299 and keeps the 8 plausible repeats | Must | 📝 Draft (Q41, Q43) |
-| FR-87 | **Plays recorded in error are removed, by an approved list.** The candidates are listed with their evidence; the owner approves the list; one migration deletes exactly those plays and their observations, with the automatic before-change backup, on the deployment's database. CONTRIBUTING's *never deleted* rule gains this one exception, worded as such | Must | 📝 Draft (Q42; removal itself decided by the owner 2026-12-22) |
+| FR-86 | **The catch-up records only listens the app missed.** A `recently-played` entry is inserted only if the app was **not observing** when the track ended (not running, paused, waiting out Spotify, or failing to poll). It is rejected when the app was observing, when the same track ended live within 60 s of it, or when it continues a live play of the same track that closed stopped or idle and fits what was left of it. The app records when it is not running (a start and an orderly stop), so *observing* is known for every moment. Rejected entries are counted by reason and logged, and kept nowhere (Q43 = A). Acceptance: replayed over the measured cases, it rejects 2417, 2418, 259 and 2299 and keeps the 8 plausible repeats | Must | 📝 Draft, answers in (Q41 = A, Q43 = A); awaiting ratification |
+| FR-87 | **Plays recorded in error are removed, by an approved list.** The candidates are listed with their evidence; the owner approves the list; one migration deletes exactly those plays and their observations, with the automatic before-change backup, on the deployment's database. CONTRIBUTING's *never deleted* rule gains this one exception, worded as such | Must | 📝 Draft, answers in (Q42 = A; removal decided by the owner 2026-12-22); awaiting ratification |
 
 ---
 

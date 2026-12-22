@@ -1088,7 +1088,7 @@ watching either, so the rule could not tell for older periods
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-22, question prompt): only when the app was not watching; plus the 60 s duplicate and the continuation of a paused live play; the app records when it is not running.
 
 ## Question 42 — The rows already recorded wrongly
 
@@ -1109,7 +1109,7 @@ B) **Only the certain ones**: 2417, 2418, 259 (seen to be wrong), leaving 2299 a
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-22, question prompt): an approved list, removed by one migration with the before-change backup, on Machine 2's database only; `data/` here untouched; CONTRIBUTING's rule gains the written exception.
 
 ## Question 43 — What happens to an entry the rule rejects?
 
@@ -1125,4 +1125,4 @@ table
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]:
+[Answer]: **A** (owner, 2026-12-22, question prompt): count and log, keep nothing.

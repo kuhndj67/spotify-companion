@@ -1528,3 +1528,12 @@ anonymous manifest HTTP 200).
 - **Owner**: *"The comment about data changing over time makes sense... I don't think we need changes here (at least
   not now... maybe changes in the future). Leave U14 as accurate history and continue."* Logged as **W-21**
   (`requirements.md` §5.1); U14's scope unchanged.
+
+## 2026-12-22 — U14 Requirements Questions 41–43 answered (A, A, A)
+
+- **Owner** (question prompt, recommended options): Q41 = **A** (the catch-up inserts an entry only when the app was
+  not watching; the 60 s duplicate and the continuation of a paused live play are rejected wherever they fall; the
+  app records when it is not running). Q42 = **A** (an approved list, one migration, the before-change backup,
+  Machine 2 only, `data/` untouched, CONTRIBUTING's written exception). Q43 = **A** (rejected entries counted and
+  logged, kept nowhere). FR-86 and FR-87 already read this way; they await ratification.
+- **Owner**: *"Push both, open PRs"* for `fix-isrc-recovery` and `u14-inception`.

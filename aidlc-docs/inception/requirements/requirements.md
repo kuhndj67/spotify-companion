@@ -527,6 +527,20 @@ container, which also stops the page, Settings, Diagnostics and the scheduled ba
 ⚠️ **Not in U12**: idle and client-aware polling (issue #35), and moving off the MCP connector (W-17). NFR-17 stays
 binding; FR-84 replaces its backoff only where Spotify gives a `Retry-After`.
 
+### 3.12 Play-history accuracy — *new 2026-12-22; U14 (Phase 5)*
+
+From Requirements Questions 41–43 and Units Question 10 (= new unit, owner 2026-12-22). Takes in issue **#41** (the
+catch-up records duplicate and phantom plays). Why: the owner's goal, *"keep our play history as accurate as possible"*;
+measured, 4 of 223 backfilled plays are wrong and 1 unclear (*corrected 2026-12-22 from "at most 6"*), in two shapes (requirement-verification-questions.md,
+*Play-history accuracy round*). Issue **#42** (ISRCs) was a fix, not in this unit.
+
+✅ **Ratified 2026-12-22** (owner: *"ratify FR-86 and FR-87 and start Functional Design"*), after Questions 41–43 were answered **A, A, A**. Not yet designed or built.
+
+| ID | Requirement | Priority | Status |
+|---|---|---|---|
+| FR-86 | **The catch-up records only listens the app missed.** A `recently-played` entry is inserted only if the app was **not observing** when the track ended (not running, paused, waiting out Spotify, or failing to poll). It is rejected when the app was observing, when the same track ended live within 60 s of it, or when it continues a live play of the same track that closed stopped or idle and fits what was left of it. The app records when it is not running (a start and an orderly stop), so *observing* is known for every moment. Rejected entries are counted by reason and logged, and kept nowhere (Q43 = A). Acceptance: replayed over the measured cases, it rejects 2417, 2418, 259 and 2299 and keeps the 8 plausible repeats *and 90* *("and 90" added 2026-12-22 by a measurement correction, not a change of rule; 259's reason corrected from a 60 s duplicate to a contradiction of what the app watched)* | Must | ⬜ Ratified 2026-12-22 (Q41 = A, Q43 = A) |
+| FR-87 | **Plays recorded in error are removed, by an approved list.** The candidates are listed with their evidence; the owner approves the list; one migration deletes exactly those plays and their observations, with the automatic before-change backup, on the deployment's database. CONTRIBUTING's *never deleted* rule gains this one exception, worded as such | Must | ⬜ Ratified 2026-12-22 (Q42 = A; removal decided by the owner) |
+
 ---
 
 ## 4. Non-Functional Requirements
@@ -1103,6 +1117,26 @@ of the item — **it cannot be relaxed for convenience without becoming the co-g
 exists to break.**
 
 ---
+
+#### W-21 — Never request a fixed fact the database already holds
+
+**Raised 2026-12-22** by the owner while reviewing #42 and U14: *"Ideally we NEVER ask (Spotify, Musicbrainz, etc...)
+for information that is already in the database."* ⚠️ **Considered, deferred** (owner, same day: *"I don't think we
+need changes here (at least not now... maybe changes in the future)"*).
+
+**Measured** (Machine 2's backup of 2026-12-22T15:25Z): **739 of 2,155 live plays (34%)** were of a track already in
+the history. Per-track enrichment (`src/spotify/enrichment.ts`, one `GET /tracks/{id}`) caches in memory only, so
+after every restart it asks again for the ISRC, release date, album type, explicit flag and primary artist, all
+stored on the earlier play rows (an upper bound: repeats within one run are served from memory). Not stored: album
+art, the Spotify link, track number and total.
+
+**Not the same thing**, and kept as it is by the owner's reasoning that data changes over time: the followed-artists
+list (re-read when older than 10 min), the liked set (full re-read every 6 h; only a full read sees an unlike), and
+MusicBrainz label re-checks (90 days resolved, 30 days unknown; measurement parameters, P-3). Asking again is how a
+change is seen; the open question there is only how often.
+
+**When taken up**: serve enrichment for a known track from its stored plays; check first whether the now-playing
+answer already carries the art and link. The ISRC recovery already follows the rule since the #42 fix.
 
 #### W-20 — Frameless app window that scales to fit (enhancement)
 

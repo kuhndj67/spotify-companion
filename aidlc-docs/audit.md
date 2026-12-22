@@ -1434,3 +1434,15 @@ anonymous manifest HTTP 200).
   beta.11. Log: lock → before-change backup (migration 8→9, beta.10→beta.11) → schema 9 → running → catch-up 1
   inserted. The helper's wait was stopped mid-call; the answer was read from the task's result file rather than resent.
 - **Open**: the live acceptance at the next real lockout.
+
+## 2026-12-22 — U12: no lockout on Machine 2 at 7 s since beta.11; baseline recorded
+
+- **Owner**: *"the new timeouts seem to be doing better with Spotify. Several extended pauses without having Spotify
+  lock the api. Check the logs and record what we're seeing just in case things change in the future."*
+- **Measured** (read-only: the deploy task's `logs` at 15:08Z; the scheduled backup of 2026-12-21T20:13Z, hash
+  checked, read from a copy): no rate-limit line, no `spotify-wait` gap, one 17.7 s `errors` gap (a `fetch failed`).
+  Idle stretches of 29.6 h, 2.8 h and at least 13.8 h, polling every 7 s throughout (about 514 requests an hour,
+  counted from the code). Detail and the checklist for a recurrence: B&T summary §7.
+- **Not shown**: that 7 s is the cause. There was one change (3 s → 7 s in the running container) and no control, and
+  Spotify's quota is undocumented. Not the live acceptance either: no refusal arrived, so the gate's path is still
+  unexercised. It stays open.

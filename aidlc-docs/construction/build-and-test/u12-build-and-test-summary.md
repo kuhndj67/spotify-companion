@@ -113,3 +113,51 @@ nothing logged by the gate) → catch-up *1 inserted, 49 already known*. No erro
 
 **Live acceptance, open**: at the next real lockout, the indicator shows Spotify's wait in local time, nothing is sent
 until it ends, one try follows, and the catch-up runs once after the first answered poll and closes the gap.
+
+## 7. Live observation after release: no lockout at 7 s (2026-12-19 → 2026-12-22)
+
+Recorded on the owner's report (2026-12-22: *"the new timeouts seem to be doing better with Spotify. Several extended
+pauses without having Spotify lock the api"*), kept as a baseline in case Spotify's behaviour changes. This is **not**
+the live acceptance in §6: no refusal arrived, so the gate's wait, its single retry and the catch-up after Resume were
+never exercised.
+
+**Sources**, all read-only:
+- Machine 2's container log: `npm run deploy:remote -- logs` at 2026-12-22T15:08Z (`running`, `healthy`, `1.0.0-beta.11`,
+  `poll_ms=7000`). The task returns the last 200 lines with no timestamps. They begin at play 2334
+  (2026-12-20T23:49Z), so the log covers 2026-12-20T23:49Z → 2026-12-22T15:08Z.
+- Machine 2's scheduled backup `spotify-backup-20261221T201301Z.tar.gz` (app `1.0.0-beta.11`, schema 9), copied off the
+  share into the session scratchpad. Its `history.db` SHA-256 matched the manifest, and it was opened read-only. It
+  covers the deploy (2026-12-19T15:28Z) → 2026-12-21T20:13Z.
+- `U:/companion-server/state/`: there is no `spotify-connection.json`, so no pause or wait is in force now.
+
+**What was seen**
+
+| | |
+|---|---|
+| Rate limiting | **None.** No `Spotify is limiting this app` line in the log window. No `observation_gap` with cause `spotify-wait` since migration 9 |
+| Gaps in observation | **One**: 2026-12-21T16:56:23Z → 16:56:41Z (17.7 s), cause `errors`. It matches the log's one `[now-playing] Spotify returned an error: Error getting current track: fetch failed` (a network failure, not a refusal). It fell inside an idle stretch, so the recorder does record gaps while nothing plays: absent `spotify-wait` rows are a negative that could have been positive |
+| Plays (deploy → backup) | 111 live, 0 backfilled. Closes: track-change 99, playback-stopped 9, pause-idle 3 |
+| Idle stretches (nothing playing, polling continued) | 2026-12-19T15:28Z → 16:26Z (≈ 1 h, after the deploy) · **2026-12-19T17:24:54Z → 2026-12-20T23:03:01Z (29.6 h)** · 2026-12-21T01:25:44Z → 04:15:53Z (2.8 h) · from 2026-12-21T06:22:15Z: at least 13.8 h to the backup. The log then shows a long run of token refreshes with no track decision, so it probably ran on well into 2026-12-22. Its end was not measured |
+| Token refreshes | Every few lines, all `refreshed successfully` |
+
+**Request volume, counted from the code, not measured.** The poll loop has no idle back-off. One poll is one
+`GET /me/player` every `POLL_INTERVAL_MS` whether anything plays or not (`src/nowPlayingService.ts`; `src/pollBackoff.ts`
+slows it only after a rate-limit refusal). At 7 s that is about 514 an hour. The 29.6 h stretch alone was about 15,000
+polls, and deploy → backup (52.75 h) about 27,000, plus enrichment and token calls.
+
+**Compared with before** (audit 2026-10-29, 2026-12-16, 2026-12-18): Machine 2's *running* container polled at **3 s**
+(about 1,200 an hour) through every earlier lockout. The 2026-10-29 lockout came after one overnight idle run and was
+the hours-long `QUOTA_EXCEEDED` quota (`Retry-After: 5923`). The owner's 5 s edit of 2026-10-30 never reached the
+container. The 7 s set on 2026-12-18 first took effect at this deploy, so the change is 3 s → 7 s (about 43% of the
+earlier request rate).
+
+**What this does and does not show.** The observation fits a quota that 3 s exceeded and 7 s does not. It does not
+prove that: there was one change and no control, Spotify's quota is undocumented and may itself have moved, and the
+earlier lockouts were not counted per window. Spotify's threshold is unknown. All we can say is that it lies above
+about 514 requests an hour sustained for 30 h.
+
+**If lockouts return**, compare against this baseline first:
+- `poll_ms` in `npm run deploy:remote -- status`: it must still be 7000 (the 3 s surprise came from a compose edit that never reached the container).
+- Whether another caller shares the Spotify app registration (the 2026-10-22/23 lockouts coincided with a walk environment on the same app).
+- The refusal's reason and `Retry-After`: a `spotify-wait` gap now records both (`observation_gap.spotify_reason`, `spotify_until`).
+- The length of the idle run before it. Issue #35 (a slower idle poll) is the filed lever.

@@ -19,6 +19,9 @@ recovery that never stores what it fetches; the liked set after a closed start; 
 
 Machine 2: `1.0.0-beta.11`, running, polling at 7 s.
 
+📈 2026-12-22: no lockout since the deploy. Idle stretches up to 29.6 h at 7 s, no refusal, no `spotify-wait` gap
+(B&T summary §7, a baseline in case it changes; not the live acceptance, which needs a real refusal).
+
 ## Earlier
 
 - 2026-12-18: Code Generation done (16 steps), PR #38 merged by the owner.

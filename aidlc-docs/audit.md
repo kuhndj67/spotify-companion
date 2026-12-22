@@ -1560,3 +1560,56 @@ anonymous manifest HTTP 200).
 - **Corrected in place**, the first text noted beside each: the evidence table and Questions 41–42
   (`requirement-verification-questions.md`), FR-86's acceptance (*keeps 90* added; 259's reason) and §3.12's summary.
   FR-86's rule and the owner's answers are unchanged; the correction is surfaced to the owner in the FD plan.
+
+## 2026-12-22 — U14 Functional Design plan written (Q1–Q7)
+
+- `construction/plans/u14-functional-design-plan.md` and the unit's `HANDOFF.md`. Measured for it (Machine 2's backup,
+  read-only copy): the four removal candidates have no `decision_log` or `skip_attempt` rows; the 8 repeats arrive
+  52 min to 14.8 h after the previous live play of their track closed; 2299 arrives 152 s after. Read: nothing records
+  time the app was not running; the gap recorder starts before the startup catch-up.
+- ⚠️ **Found**: a migration runs on every deployment of the public image, where play ids name other people's plays; the
+  removal must match full identity (track id, start, end, provenance), never id alone. Written into Q6.
+- Questions: offline listening (Q1), the continuation window (Q2), the deciding instant (Q3), the sign of life (Q4),
+  entries from before tracking (Q5), the removal list (Q6), a user story (Q7). Recommended: A throughout, with Q1's A
+  only if the owner does not listen offline.
+
+## 2026-12-22 — U14 FD plan Q1–Q7 answered (all A); Functional Design written
+
+- **Owner** (question prompts, recommended options): Q1 = A (*"No / rarely"* offline listening: reject when the app
+  was observing, whatever it saw), Q2 = A (continuation window 30 min), Q3 = A (the entry's end decides), Q4 = A
+  (a sign of life every 60 s), Q5 = A (before tracking began: not observing), Q6 = A (remove 2417, 2418, 259, 2299;
+  keep 72 and 90: **FR-87's list approved**), Q7 = A (US-36).
+- ⚠️ **Correction to Q4's option**: it said a crash leaves up to 60 s read as *observing*. The reverse: the
+  `not-running` gap starts at the last sign of life, so up to 60 s **before** a crash is read as *not observing*, the
+  safe direction. Corrected in the plan; the answer stands.
+- **Written**: `construction/u14-play-history-accuracy/functional-design/` (business rules BR-112…117, domain
+  entities, business logic model); US-36 in `stories.md`. No frontend document: no screen changes.
+- ⚠️ **Surfaced, a privacy-posture choice** (BR-115.2): migration 11 matches the four rows by SHA-256 digests of their
+  identity, so the public repository never holds the track ids and times of the owner's listening.
+- **Measured** (history copy): the duplicate and continuation rules, applied to all 223 backfilled plays, match exactly
+  one (2299). Awaiting the owner's approval of the FD.
+
+## 2026-12-22 — Standing approval for simple units; U14 FD, NFR and Infrastructure Design approved under it
+
+- **Owner**: *"These are fairly simple updates/fixes so please (using the guidance I've provided) assume approval for
+  the design tasks and only pause when you need me for something or if there's a question that doesn't have a clear
+  answer, or when you are ready test."* Applied to U14: the FD (BR-112…117) is **approved (assumed)**.
+- **NFR Design** (plan Q1–Q3 assumed A): `construction/u14-play-history-accuracy/nfr-design/` — patterns P-112…117,
+  logical components LC-110…116, property obligations PBT-111…116.
+- **Infrastructure Design** (plan Q1–Q2 assumed A): one release `1.0.0-beta.12` for #42 and U14 behind one
+  before-change backup; no compose, mount or setting change; a `:3011` rehearsal on a fresh backup of Machine 2.
+  Checked for the rollback (IN-U14-3): `observation_gap.causes` has no CHECK and older code reads it as text without
+  validation, so `not-running` rows are harmless to `1.0.0-beta.11`.
+- Next: Code Generation. The owner is asked for nothing until the rehearsal is ready to test.
+
+## 2026-12-22 — U14 Code Generation done (approval assumed); waiting for the owner's rehearsal
+
+- `construction/plans/u14-code-generation-plan.md`, `construction/u14-play-history-accuracy/code/code-summary.md`.
+  `npm run verify` 2,216 pass, 0 fail; 15 of 15 deliberate breakages caught.
+- **Digests** computed read-only from the owner's 2026-12-22T15:25Z backup (`history.db` SHA-256 8af33101…): all
+  2,378 identities distinct; none of the four referenced. **Replay** on a copy (deleted after): schema 9 → 11,
+  *removed 4 of 4*, plays 2,378 → 2,374, the ids gone exactly 259, 2299, 2417, 2418.
+- ⚠️ **Corrected in the FD**: BR-117.4 said the export does not include gaps; it does since U12 (BR-108.5), so
+  `not-running` rows appear in it as one more cause. BR-115.3's log line now rides on the existing *migrated 11* line.
+- **Checked for IN-U14-3** (rollback): `observation_gap.causes` has no CHECK, and `1.0.0-beta.11` reads it as text.
+- Next, the owner's: a fresh backup of Machine 2 for the `:3011` rehearsal (IN-U14-4).

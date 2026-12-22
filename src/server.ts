@@ -57,6 +57,7 @@ import { PlayObserver } from './history/PlayObserver.js';
 import { feedObserver } from './history/observerInput.js';
 import { ObservationGapRecorder } from './history/ObservationGapRecorder.js';
 import { RecentlyPlayedBackfill } from './history/RecentlyPlayedBackfill.js';
+import { RunningRecord } from './history/RunningRecord.js';
 import { CatchUpOnResume } from './history/CatchUpOnResume.js';
 import { ExportService } from './export/ExportService.js';
 import { BackupScheduler } from './backup/BackupScheduler.js';
@@ -161,6 +162,7 @@ let repository: SqliteHistoryRepository | null = null;
 let observer: PlayObserver | null = null;
 /** U12 (BR-108): when the app was not watching. Exists exactly when `observer` does. */
 let gapRecorder: ObservationGapRecorder | null = null;
+let runningRecord: RunningRecord | null = null;
 let exportService: ExportService | null = null;
 let backupScheduler: BackupScheduler | null = null;
 let historyStartupError: string | null = null;
@@ -271,6 +273,11 @@ if (historyAllowed) {
     // Probe rather than assume: bind-mount permission problems otherwise surface at the first
     // play boundary, minutes after startup, behind a healthy-looking UI.
     repository.verifyWritable();
+
+    // U14 (BR-113.3, P-116): the time the app was not running, as a closed `not-running` gap, BEFORE the gap
+    // recorder and before the startup catch-up, so the downtime just ended counts as not observing when it asks.
+    runningRecord = new RunningRecord(repository);
+    runningRecord.start(Date.now());
 
     // U12 (BR-108.3): a gap left open by a stop that never closed it is closed at this start, before the first tick.
     gapRecorder = new ObservationGapRecorder(repository);
@@ -1699,7 +1706,8 @@ function runCatchUp(when: string): void {
     .then((report) => {
       if (report.notAttempted) console.log(`[backfill] ${when}: not attempted, the Spotify connection is closed`);
       else if (report.error) console.warn(`[backfill] ${when}: incomplete:`, report.error);
-      else console.log(`[backfill] ${when}: ${report.inserted} inserted, ${report.duplicates} already known`);
+      // U14 (BR-114.5): every verdict counted; a rejected entry is kept nowhere.
+      else console.log(`[backfill] ${when}: ${report.inserted} inserted, ${report.duplicates} already known, ${report.continuations} continuation(s), ${report.watched} watched`);
     })
     .catch((error) => console.warn(`[backfill] ${when}: failed:`, error));
 }
@@ -1847,6 +1855,8 @@ function closeHistory(): void {
   try {
     observer?.flush();
     gapRecorder?.shutdown(Date.now());
+    // U14 (BR-113.2): after the gap recorder closed its row, so the next start's gap begins exactly at this stop.
+    runningRecord?.stop(Date.now());
     repository?.close();
   } catch (error) {
     console.error('[history] shutdown flush failed:', error);

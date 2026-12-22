@@ -22,6 +22,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { HistoryRepository } from './HistoryRepository.js';
+import type { CatchUpFacts, KnownPlay } from './catchUpJudgement.js';
+import type { RunningStore } from './RunningRecord.js';
 import { currentVersion, migrate, pendingVersions, type MigrationReport } from './migrations.js';
 import type {
   ArtistSnapshot,
@@ -190,7 +192,7 @@ function toLabelFields(row: Record<string, unknown>): LabelFields {
   };
 }
 
-export class SqliteHistoryRepository implements HistoryRepository, LabelRepository {
+export class SqliteHistoryRepository implements HistoryRepository, LabelRepository, RunningStore {
   #db: DatabaseSync;
   #migration: MigrationReport;
   /**
@@ -481,18 +483,20 @@ export class SqliteHistoryRepository implements HistoryRepository, LabelReposito
       );
   }
 
-  hasPlayNearEnd(trackId: string, endedAt: string, toleranceMs: number): boolean {
-    const target = Date.parse(endedAt);
-    if (Number.isNaN(target)) return false;
-
+  catchUpFacts(trackId: string, playedAt: string): CatchUpFacts {
     const rows = this.#db
-      .prepare('SELECT ended_at FROM play WHERE track_id = ?')
-      .all(trackId) as { ended_at: string }[];
-
-    return rows.some((row) => {
-      const existing = Date.parse(row.ended_at);
-      return !Number.isNaN(existing) && Math.abs(existing - target) <= toleranceMs;
-    });
+      .prepare('SELECT ended_at, provenance, close_reason, ev_duration_ms, ev_max_progress_ms FROM play WHERE track_id = ?')
+      .all(trackId) as { ended_at: string; provenance: 'live' | 'backfilled'; close_reason: string; ev_duration_ms: number; ev_max_progress_ms: number }[];
+    const plays: KnownPlay[] = rows.map((r) => ({
+      endedAt: r.ended_at,
+      provenance: r.provenance,
+      closeReason: r.close_reason,
+      durationMs: r.ev_duration_ms,
+      maxProgressMs: r.ev_max_progress_ms,
+    }));
+    // An unreadable instant overlaps nothing that can be asked about; the judgement inserts it regardless.
+    const gaps = Number.isNaN(Date.parse(playedAt)) ? [] : this.observationGaps(playedAt, playedAt);
+    return { plays, gaps, trackingSince: this.runningRecord().trackingSince };
   }
 
   /**
@@ -643,6 +647,36 @@ export class SqliteHistoryRepository implements HistoryRepository, LabelReposito
     this.#db
       .prepare('UPDATE observation_gap SET ended_at = MAX(started_at, ?), end_inferred = ? WHERE id = ? AND ended_at IS NULL')
       .run(endedAt, inferred ? 1 : 0, id);
+  }
+
+  // ==========================================================================
+  // U14 (BR-113): the running record. Written by RunningRecord only.
+  // ==========================================================================
+
+  runningRecord(): ReturnType<RunningStore['runningRecord']> {
+    const read = (key: string): string | null => {
+      const row = this.#db.prepare('SELECT value FROM app_meta WHERE key = ?').get(key) as { value: string } | undefined;
+      return row?.value ?? null;
+    };
+    return { aliveAt: read('alive_at'), trackingSince: read('tracking_since') };
+  }
+
+  /** Written once and never moved (BR-113.3): a second call changes nothing. */
+  setTrackingSince(iso: string): void {
+    this.#db.prepare("INSERT INTO app_meta (key, value) VALUES ('tracking_since', ?) ON CONFLICT(key) DO NOTHING").run(iso);
+  }
+
+  writeAliveAt(iso: string): void {
+    this.#db
+      .prepare("INSERT INTO app_meta (key, value) VALUES ('alive_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+      .run(iso);
+  }
+
+  /** A CLOSED `not-running` gap (BR-113.3, 113.6): never open, never combined with another cause. */
+  recordNotRunning(fromIso: string, toIso: string): void {
+    this.#db
+      .prepare("INSERT INTO observation_gap (started_at, ended_at, end_inferred, causes) VALUES (?, ?, 0, 'not-running')")
+      .run(fromIso, toIso);
   }
 
   findOpenObservationGap(): { id: number; startedAt: string } | null {

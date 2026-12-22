@@ -2,6 +2,18 @@
 
 **The single entry point for U11.** Read this, then the current stage's document.
 
+## ✅ CLOSED 2026-12-22 (owner)
+
+Done means *reachable and fully working from a second machine, deployed by following U8's install routine*:
+`docs/INSTALL-SERVER.md` N4–N6 walked cold with the owner (2026-10-27, the sign-in completed); the history moved to
+Machine 2 with the exit test passing (2026-10-28, attempt 2, all 12 tables and the rules hash equal); Machine 2 the
+only recorder since. Step 17, the closing step (Infrastructure plan Q9 = A), is built, merged and in use: the deploy
+task deployed `1.0.0-beta.11` (2026-12-19) and answers `status` and `logs`. Live: `1.0.0-beta.11`, server mode, 7 s.
+
+Not done, left as they are: N1–N3, N7 and N8 of `INSTALL-SERVER.md` were used, not walked cold. The Phase 5
+checklist's WAL-on-the-NAS and off-machine WebSocket items have no measurement recorded here. See `audit.md`
+2026-12-22.
+
 ## ▶ 2026-12-18 — Step 17 reopened: request file + DSM Task Scheduler (owner)
 
 The owner chose a **request file on the share, run by a root task in DSM Task Scheduler**, with a `compose.yaml`

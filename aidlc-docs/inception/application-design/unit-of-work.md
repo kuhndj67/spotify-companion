@@ -349,7 +349,7 @@ per database (lock file with heartbeat, probed across the bind mount) · **FR-78
 
 ---
 
-## U11 — Off-machine Deployment *(Phase 5)* — NOT YET DESIGNED
+## U11 — Off-machine Deployment *(Phase 5)* — ✅ CLOSED 2026-12-22 *(heading said NOT YET DESIGNED until then)*
 
 **Target**: the owner's Synology NAS, **`Machine 2` (192.168.0.223)**, on a private, non-forwarding LAN.
 
@@ -377,7 +377,7 @@ reachable off-machine before Question 11 is decided.
 
 ---
 
-## U12 — Spotify Request Budget *(Phase 5)* — declared 2026-12-16, NOT YET DESIGNED
+## U12 — Spotify Request Budget *(Phase 5)* — declared 2026-12-16, ✅ CLOSED 2026-12-22 *(refusal path's live check: issue #44)*
 
 **Purpose**: stop the app's Spotify traffic without stopping the app. Spotify has locked the app out for hours at a
 time (`QUOTA_EXCEEDED`, 2026-10-23 and 2026-10-29), and lockouts continue (owner, 2026-12-16; Machine 2's compose file sets **5 s** by hand since 2026-10-30, read over the share

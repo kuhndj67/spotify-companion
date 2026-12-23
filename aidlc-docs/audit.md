@@ -1613,3 +1613,21 @@ anonymous manifest HTTP 200).
   `not-running` rows appear in it as one more cause. BR-115.3's log line now rides on the existing *migrated 11* line.
 - **Checked for IN-U14-3** (rollback): `observation_gap.causes` has no CHECK, and `1.0.0-beta.11` reads it as text.
 - Next, the owner's: a fresh backup of Machine 2 for the `:3011` rehearsal (IN-U14-4).
+
+## 2026-12-22 — U14 Build & Test: rehearsal on `:3011` passed
+
+- **Owner**: *"backup created, in downloads. push it and open the PR"*. Branch pushed; **PR #48** (base
+  `u14-inception`).
+- Rehearsal on the owner's 21:20:52Z backup (`construction/build-and-test/u14-build-and-test-summary.md`): before-change
+  backup kept and verified; *removed 4 of 4*; 2,403 → 2,399 plays, decisions unchanged; an empty database reports
+  *removed 0 of 4*; an orderly stop and a `docker kill` each wrote one `not-running` gap (the crash's starting 37.9 s
+  before the kill); `verify:down` proved the live setup unchanged. Scratch copies deleted.
+- Next, the owner's: merge #45 → #46 → #47 → #48, then the release `1.0.0-beta.12` and the deploy.
+
+## 2026-12-22 — Release `1.0.0-beta.12` prepared (version bump on a branch)
+
+- **Owner**: *"merged all four, run the release"* (#45, #46, #47, #48 merged). `npm run release` (plan) refused:
+  *image-tag-exists 1.0.0-beta.11*, correctly; the version had not been bumped.
+- Branch `release-1.0.0-beta.12`: `1.0.0-beta.12` in `package.json`, `package-lock.json`, the four compose files and
+  the two install guides; the release-notes draft in U14's code summary; and U14's Build & Test commit, which missed
+  #48's merge (pushed after it). After its merge: `npm run release -- --apply --no-deploy` from `main`.
